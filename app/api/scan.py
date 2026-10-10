@@ -5,6 +5,7 @@ from app.services.domain import is_valid_domain
 from app.services.dns_checker import check_dns, check_spf, check_dmarc
 from app.services.https_checker import check_https
 from app.services.tls_checker import check_tls
+from app.services.security_headers_checker import check_security_headers
 
 router = APIRouter()
 
@@ -20,6 +21,7 @@ def scan_domain(request: ScanRequest):
     dmarc_result = check_dmarc(request.domain)
     https_result = check_https(request.domain)
     tls_result = check_tls(request.domain)
+    security_headers_result = check_security_headers(request.domain)
 
     return {
         "domain": request.domain,
@@ -27,5 +29,6 @@ def scan_domain(request: ScanRequest):
         "spf": spf_result,
         "dmarc": dmarc_result,
         "https": https_result,
-        "tls": tls_result
+        "tls": tls_result,
+        "security_headers": security_headers_result
     }

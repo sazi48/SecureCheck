@@ -38,6 +38,11 @@ class TLSResult(BaseModel):
     expired: bool
     days_until_expiration: int | None
 
+class SecurityHeadersResult(BaseModel):
+    available: bool
+    url: str | None
+    headers: dict[str, str | None]
+    
 class ScanResponse(BaseModel):
     domain: str
     dns: DNSResult
@@ -45,3 +50,4 @@ class ScanResponse(BaseModel):
     dmarc: DMARCResult
     https: HTTPSResult
     tls: TLSResult
+    security_headers: SecurityHeadersResult
