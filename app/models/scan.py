@@ -30,12 +30,12 @@ class HTTPSResult(BaseModel):
     final_url: str | None
 
 class TLSResult(BaseModel):
-    valid: bool
+    valid: bool | None
     subject: object | None
     issuer: object | None
     not_before: str | None
     not_after: str | None
-    expired: bool
+    expired: bool | None
     days_until_expiration: int | None
 
 class SecurityHeaderCheckResult(BaseModel):
@@ -51,6 +51,18 @@ class SecurityHeadersResult(BaseModel):
     headers: dict[str, str | None]
     assessment: dict[str, SecurityHeaderCheckResult]
     
+class SecurityFinding(BaseModel):
+    severity: str
+    check: str
+    message: str
+    recommendation: str
+
+class SecurityScoreResult(BaseModel):
+    score: int
+    grade: str
+    findings: list[SecurityFinding]
+    disclaimer: str
+
 class ScanResponse(BaseModel):
     domain: str
     dns: DNSResult
@@ -59,6 +71,7 @@ class ScanResponse(BaseModel):
     https: HTTPSResult
     tls: TLSResult
     security_headers: SecurityHeadersResult
+    security_score: SecurityScoreResult
 
 class ScanHistoryResponse(BaseModel):
     id: int

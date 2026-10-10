@@ -11,6 +11,7 @@ from app.services.dns_checker import check_dns, check_spf, check_dmarc
 from app.services.https_checker import check_https
 from app.services.tls_checker import check_tls
 from app.services.security_headers_checker import check_security_headers
+from app.services.security_score import calculate_security_score
 
 router = APIRouter()
 
@@ -37,6 +38,8 @@ def scan_domain(request: ScanRequest):
         "tls": tls_result,
         "security_headers": security_headers_result,
     }
+
+    result["security_score"] = calculate_security_score(result)
 
     db = SessionLocal()
 
