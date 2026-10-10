@@ -1,5 +1,10 @@
 from fastapi import APIRouter, HTTPException
 
+from app.database import SessionLocal
+from app.models.scan_history import ScanHistory
+from app.models.scan import ScanHistoryResponse
+from app.services.scan_storage import save_scan
+
 from app.models.scan import ScanRequest, ScanResponse
 from app.services.domain import is_valid_domain
 from app.services.dns_checker import check_dns, check_spf, check_dmarc
@@ -13,8 +18,8 @@ router = APIRouter()
 def scan_domain(request: ScanRequest):
     if not is_valid_domain(request.domain):
         raise HTTPException(
-            status_code=400,
-            detail="Invalid domain"
+        status_code=400,
+        detail="Invalid domain",
         )
     dns_result = check_dns(request.domain)
     spf_result = check_spf(request.domain)
@@ -23,12 +28,55 @@ def scan_domain(request: ScanRequest):
     tls_result = check_tls(request.domain)
     security_headers_result = check_security_headers(request.domain)
 
-    return {
+    result = {
         "domain": request.domain,
         "dns": dns_result,
         "spf": spf_result,
         "dmarc": dmarc_result,
         "https": https_result,
         "tls": tls_result,
-        "security_headers": security_headers_result
+        "security_headers": security_headers_result,
     }
+
+    db = SessionLocal()
+
+    try:
+        save_scan(
+            db=db,
+            domain=request.domain,
+            result=result,
+        )
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to save scan results",
+        )
+    finally:
+        db.close()
+
+    return result
+
+@router.get("/api/scans", response_model=list[ScanHistoryResponse])
+def get_scan_history():
+    db = SessionLocal()
+    try:
+        scans = (
+            db.query(ScanHistory)
+            .order_by(ScanHistory.id.desc())
+            .limit(50)
+            .all()
+        )
+
+        return [
+            {
+                "id": scan.id,
+                "domain": scan.domain,
+                "created_at": scan.created_at.isoformat(),
+                "result": scan.result,
+            }
+            for scan in scans
+        ]
+
+    finally:
+        db.close()

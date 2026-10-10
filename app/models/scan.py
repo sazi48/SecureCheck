@@ -59,3 +59,9 @@ class ScanResponse(BaseModel):
     https: HTTPSResult
     tls: TLSResult
     security_headers: SecurityHeadersResult
+
+class ScanHistoryResponse(BaseModel):
+    id: int
+    domain: str
+    created_at: str
+    result: dict
