@@ -38,10 +38,18 @@ class TLSResult(BaseModel):
     expired: bool
     days_until_expiration: int | None
 
+class SecurityHeaderCheckResult(BaseModel):
+    name: str
+    description: str
+    present: bool
+    status: str
+    message: str
+
 class SecurityHeadersResult(BaseModel):
     available: bool
     url: str | None
     headers: dict[str, str | None]
+    assessment: dict[str, SecurityHeaderCheckResult]
     
 class ScanResponse(BaseModel):
     domain: str
