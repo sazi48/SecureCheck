@@ -16,6 +16,6 @@ app.add_middleware(
 
 @app.get("/")
 def read_root():
-    return {"message:" "SecureCheck is running!"}
+    return {"message": "SecureCheck is running!"}
 
 app.include_router(scan_router)
