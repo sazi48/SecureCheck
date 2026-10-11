@@ -220,35 +220,6 @@ const translations = {
   },
 };
 
-function displayValue(value: unknown, language: Language): string {
-  const noData = language === "ru" ? "Нет данных" : "No data";
-
-  if (value === null || value === undefined || value === "") {
-    return noData;
-  }
-
-  if (typeof value === "boolean") {
-    if (language === "ru") return value ? "Да" : "Нет";
-    return value ? "Yes" : "No";
-  }
-
-  if (Array.isArray(value)) {
-    return value.length
-      ? value.map((item) => displayValue(item, language)).join(", ")
-      : language === "ru"
-        ? "Нет записей"
-        : "No records";
-  }
-
-  if (typeof value === "object") {
-    return language === "ru"
-      ? "Подробности доступны в отчёте"
-      : "Details available in the report";
-  }
-
-  return String(value);
-}
-
 function App() {
   const [language, setLanguage] = useState<Language>("ru");
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);

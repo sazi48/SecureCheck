@@ -145,16 +145,17 @@ export default function ReportPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    
     useEffect(() => {
-        if (!id || !/^\d+$/.test(id)) {
-            setError("Некорректный номер отчёта.");
-            setLoading(false);
-            return;
-        }
-
         const controller = new AbortController();
 
         async function loadReport() {
+            if (!id || !/^\d+$/.test(id)) {
+                setError("Некорректный номер отчёта.");
+                setLoading(false);
+                return;
+            }
+
             try {
                 setLoading(true);
                 setError("");
@@ -201,6 +202,7 @@ export default function ReportPage() {
 
         return () => controller.abort();
     }, [id]);
+
 
     const result = report?.result;
     const securityScore = result?.security_score;
