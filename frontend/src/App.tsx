@@ -4,6 +4,8 @@ import "./App.css";
 import { Link, Route, Routes } from "react-router-dom";
 import HistoryPage from "./pages/HistoryPage";
 import ReportPage from "./pages/ReportPage";
+import AuthPage from "./pages/AuthPage";
+import PrivacyPage from "./pages/PrivacyPage";
 
 type Language = "ru" | "en";
 
@@ -222,6 +224,10 @@ const translations = {
 
 function App() {
   const [language, setLanguage] = useState<Language>("ru");
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(
+    () => Boolean(localStorage.getItem("securecheck_access_token"))
+  );
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const [domain, setDomain] = useState("");
   const [loading, setLoading] = useState(false);
@@ -243,11 +249,26 @@ function App() {
     setExpandedRecords([]);
 
     try {
+      const token = localStorage.getItem("securecheck_access_token");
+
+      if (!token) {
+        setError(
+          language === "ru"
+            ? "Для проверки домена сначала войдите в аккаунт."
+            : "Please sign in before scanning a domain."
+        );
+        return;
+      }
+
       const response = await fetch("http://127.0.0.1:8000/api/scan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ domain: normalizedDomain }),
       });
+
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
@@ -424,8 +445,12 @@ function App() {
 
   return (
     <Routes>
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/login" element={<AuthPage />} />
+      <Route path="/register" element={<AuthPage />} />
       <Route path="/history" element={<HistoryPage />} />
       <Route path="/report/:id" element={<ReportPage />} />
+
 
       <Route
         path="*"
@@ -496,10 +521,73 @@ function App() {
                     </div>
                   )}
                 </div>
+                  <div className="profile-menu">
+                    <button
+                      type="button"
+                      className="profile-trigger"
+                      aria-label={language === "ru" ? "Профиль" : "Profile"}
+                      aria-expanded={profileMenuOpen}
+                      onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7" />
+                      </svg>
+                    </button>
 
-                <a className="header-cta" href="/#scanner">
-                  {t.scan} <span aria-hidden="true">↗</span>
-                </a>
+                    {profileMenuOpen && (
+                      <div className="profile-dropdown">
+                        {isLoggedIn ? (
+                          <>
+                            <div className="profile-menu-heading">
+                              {language === "ru" ? "Ваш аккаунт" : "Your account"}
+                            </div>
+                            <Link
+                              to="/history"
+                              className="profile-menu-item"
+                              onClick={() => setProfileMenuOpen(false)}
+                            >
+                              {language === "ru" ? "История проверок" : "Scan history"}
+                            </Link>
+                            <button
+                              type="button"
+                              className="profile-menu-item profile-logout"
+                              onClick={() => {
+                                localStorage.removeItem("securecheck_access_token");
+                                setIsLoggedIn(false);
+                                setProfileMenuOpen(false);
+                                window.location.href = "/";
+                              }}
+                            >
+                              {language === "ru" ? "Выйти" : "Sign out"}
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <Link
+                              to="/login"
+                              className="profile-menu-item"
+                              onClick={() => setProfileMenuOpen(false)}
+                            >
+                              {language === "ru" ? "Войти" : "Sign in"}
+                            </Link>
+                            <Link
+                              to="/register"
+                              className="profile-menu-item"
+                              onClick={() => setProfileMenuOpen(false)}
+                            >
+                              {language === "ru" ? "Создать аккаунт" : "Create account"}
+                            </Link>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <a className="header-cta" href="/#scanner">
+                    {t.scan} <span aria-hidden="true">↗</span>
+                  </a>
+
               </div>
             </header>
 
