@@ -7,33 +7,63 @@ import ReportPage from "./pages/ReportPage";
 
 type Language = "ru" | "en";
 
+type Finding = {
+  check: string;
+  message: string;
+  severity: string;
+  recommendation: string;
+};
+
+type SecurityScore = {
+  score?: number | null;
+  grade?: string;
+  findings?: Finding[];
+  recommendations?: string[];
+  disclaimer?: string;
+};
+
+type SecurityHeader = {
+  name?: string;
+  present?: boolean;
+  status?: string;
+  message?: string;
+  description?: string;
+};
+
 type ScanResult = {
+  id?: number;
   domain?: string;
-  dns?: { [key: string]: unknown };
-  spf?: unknown;
-  dmarc?: unknown;
-  https?: { [key: string]: unknown };
-  tls?: { [key: string]: unknown };
+  dns?: {
+    a?: string[];
+    aaaa?: string[];
+    mx?: string[];
+    txt?: string[];
+  };
+  spf?: {
+    found?: boolean;
+    record?: string | null;
+  };
+  dmarc?: {
+    found?: boolean;
+    record?: string | null;
+  };
+  https?: {
+    available?: boolean;
+    final_url?: string | null;
+    status_code?: number | null;
+  };
+  tls?: {
+    valid?: boolean | null;
+    expired?: boolean | null;
+    days_until_expiration?: number | null;
+    not_after?: string | null;
+  };
   security_headers?: {
     available?: boolean;
     status_code?: number | null;
-    headers?: Record<string, string | null>;
-    assessment?: Record<
-      string,
-      {
-        name?: string;
-        present?: boolean;
-        status?: string;
-        message?: string;
-        description?: string;
-      }
-    >;
+    assessment?: Record<string, SecurityHeader>;
   };
-  security_score?: {
-    score?: number | null;
-    grade?: string;
-    recommendations?: string[];
-  };
+  security_score?: SecurityScore;
 };
 
 const translations = {
@@ -83,6 +113,36 @@ const translations = {
     step2: "Запустите анализ",
     step3: "Изучите результат",
     grade: "Статус",
+    records: "зап.",
+    noRecords: "Записи не найдены",
+    noData: "Нет данных",
+    found: "Найдена",
+    notFound: "Не найдена",
+    valid: "Действителен",
+    invalid: "Недействителен",
+    expired: "Истёк",
+    daysLeft: "дн. до истечения",
+    httpStatus: "HTTP-статус",
+    ip: "IPv4-адреса",
+    ipv6: "IPv6-адреса",
+    mx: "Почтовые серверы",
+    txt: "TXT-записи",
+    policy: "Политика DMARC",
+    finalUrl: "Конечный URL",
+    certificateUntil: "Сертификат действителен до",
+    details: "Подробнее",
+    hideDetails: "Скрыть подробности",
+    whatToDo: "Что делать:",
+    priorityHigh: "Высокая важность",
+    priorityMedium: "Средняя важность",
+    priorityLow: "Низкая важность",
+    reportLink: "Открыть подробный отчёт",
+    disclaimer: "Предварительная оценка. Она не является гарантией безопасности сайта.",
+    gradeExcellent: "Отлично",
+    gradeGood: "Хорошо",
+    gradeFair: "Требует внимания",
+    gradePoor: "Низкая оценка",
+    gradeUnknown: "Нет оценки",
   },
   en: {
     navFeatures: "Features",
@@ -127,24 +187,63 @@ const translations = {
     step2: "Run the analysis",
     step3: "Review the results",
     grade: "Status",
+    records: "records",
+    noRecords: "No records found",
+    noData: "No data",
+    found: "Found",
+    notFound: "Not found",
+    valid: "Valid",
+    invalid: "Invalid",
+    expired: "Expired",
+    daysLeft: "days until expiration",
+    httpStatus: "HTTP status",
+    ip: "IPv4 addresses",
+    ipv6: "IPv6 addresses",
+    mx: "Mail servers",
+    txt: "TXT records",
+    policy: "DMARC policy",
+    finalUrl: "Final URL",
+    certificateUntil: "Certificate expires",
+    details: "Details",
+    hideDetails: "Hide details",
+    whatToDo: "Recommended action:",
+    priorityHigh: "High priority",
+    priorityMedium: "Medium priority",
+    priorityLow: "Low priority",
+    reportLink: "Open full report",
+    disclaimer: "Preliminary assessment. It is not a guarantee of website security.",
+    gradeExcellent: "Excellent",
+    gradeGood: "Good",
+    gradeFair: "Needs attention",
+    gradePoor: "Low score",
+    gradeUnknown: "Not rated",
   },
 };
 
 function displayValue(value: unknown, language: Language): string {
+  const noData = language === "ru" ? "Нет данных" : "No data";
+
   if (value === null || value === undefined || value === "") {
-    return language === "ru" ? "Нет данных" : "No data";
+    return noData;
   }
 
   if (typeof value === "boolean") {
-    if (language === "ru") {
-      return value ? "Да" : "Нет";
-    }
-
+    if (language === "ru") return value ? "Да" : "Нет";
     return value ? "Yes" : "No";
   }
 
+  if (Array.isArray(value)) {
+    return value.length
+      ? value.map((item) => displayValue(item, language)).join(", ")
+      : language === "ru"
+        ? "Нет записей"
+        : "No records";
+  }
+
   if (typeof value === "object") {
-    return JSON.stringify(value, null, 2);
+    return language === "ru"
+      ? "Подробности доступны в отчёте"
+      : "Details available in the report";
   }
 
   return String(value);
@@ -157,6 +256,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ScanResult | null>(null);
+  const [expandedRecords, setExpandedRecords] = useState<string[]>([]);
 
   const t = translations[language];
 
@@ -164,21 +264,17 @@ function App() {
     event.preventDefault();
 
     const normalizedDomain = domain.trim();
-
-    if (!normalizedDomain) {
-      return;
-    }
+    if (!normalizedDomain) return;
 
     setLoading(true);
     setError("");
     setResult(null);
+    setExpandedRecords([]);
 
     try {
       const response = await fetch("http://127.0.0.1:8000/api/scan", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ domain: normalizedDomain }),
       });
 
@@ -196,15 +292,163 @@ function App() {
   }
 
   const score = result?.security_score?.score;
-  const grade = result?.security_score?.grade;
-  const recommendations = result?.security_score?.recommendations;
+  const rawGrade = result?.security_score?.grade ?? "unknown";
+  const findings = result?.security_score?.findings ?? [];
+
+  const recommendations = [
+    ...findings.map((finding) => ({
+      title: finding.check.replaceAll("_", " "),
+      message: finding.message,
+      recommendation: finding.recommendation,
+      severity: finding.severity,
+    })),
+    ...(result?.security_score?.recommendations ?? []).map(
+      (recommendation) => ({
+        title: "",
+        message: "",
+        recommendation,
+        severity: "low",
+      }),
+    ),
+  ];
+
+  const gradeLabel =
+    rawGrade === "excellent"
+      ? t.gradeExcellent
+      : rawGrade === "good"
+        ? t.gradeGood
+        : rawGrade === "fair" || rawGrade === "average"
+          ? t.gradeFair
+          : rawGrade === "poor"
+            ? t.gradePoor
+            : t.gradeUnknown;
+
+  const dns = result?.dns;
+  const spf = result?.spf;
+  const dmarc = result?.dmarc;
+  const https = result?.https;
+  const tls = result?.tls;
+
+  const hasDnsData =
+    !!dns &&
+    [dns.a, dns.aaaa, dns.mx, dns.txt].some(
+      (records) => Array.isArray(records) && records.length > 0,
+    );
 
   const checks = [
-    { key: "dns", label: t.dns, value: result?.dns },
-    { key: "spf", label: t.spf, value: result?.spf },
-    { key: "dmarc", label: t.dmarc, value: result?.dmarc },
-    { key: "https", label: t.https, value: result?.https },
-    { key: "tls", label: t.tls, value: result?.tls },
+    {
+      key: "dns",
+      label: t.dns,
+      status: hasDnsData ? t.available : t.noData,
+      good: hasDnsData,
+      value: hasDnsData
+        ? language === "ru"
+          ? "DNS-записи получены"
+          : "DNS records retrieved"
+        : t.noRecords,
+      details: hasDnsData ? (
+        <div className="friendly-details">
+          <p><strong>{t.ip}:</strong> {dns?.a?.length ? dns.a.join(", ") : "—"}</p>
+          <p><strong>{t.ipv6}:</strong> {dns?.aaaa?.length ? dns.aaaa.join(", ") : "—"}</p>
+          <p><strong>{t.mx}:</strong></p>
+          {dns?.mx?.length ? (
+            <ul>{dns.mx.map((item) => <li key={item}>{item}</li>)}</ul>
+          ) : <p>{t.noRecords}</p>}
+          <p><strong>{t.txt}:</strong></p>
+          {dns?.txt?.length ? (
+            <ul>{dns.txt.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
+          ) : <p>{t.noRecords}</p>}
+        </div>
+      ) : null,
+    },
+    {
+      key: "spf",
+      label: t.spf,
+      status:
+        spf?.found === true ? t.found : spf?.found === false ? t.notFound : t.noData,
+      good: spf?.found === true,
+      value:
+        spf?.found === true
+          ? spf.record || t.found
+          : spf?.found === false
+            ? t.notFound
+            : t.noData,
+      details: spf?.record ? (
+        <div className="friendly-details">
+          <p><strong>SPF:</strong></p>
+          <code className="record-value">{spf.record}</code>
+        </div>
+      ) : null,
+    },
+    {
+      key: "dmarc",
+      label: t.dmarc,
+      status:
+        dmarc?.found === true
+          ? t.found
+          : dmarc?.found === false
+            ? t.notFound
+            : t.noData,
+      good: dmarc?.found === true,
+      value: dmarc?.found === true ? t.found : dmarc?.found === false ? t.notFound : t.noData,
+      details: dmarc?.record ? (
+        <div className="friendly-details">
+          <p><strong>{t.policy}:</strong> {dmarc.record.match(/(?:^|;\s*)p=([^;]+)/i)?.[1] ?? t.noData}</p>
+          <p><strong>DMARC:</strong></p>
+          <code className="record-value">{dmarc.record}</code>
+        </div>
+      ) : null,
+    },
+    {
+      key: "https",
+      label: t.https,
+      status:
+        https?.available === true
+          ? t.available
+          : https?.available === false
+            ? t.notFound
+            : t.noData,
+      good: https?.available === true,
+      value:
+        https?.available === true
+          ? language === "ru" ? "HTTPS доступен" : "HTTPS is available"
+          : https?.available === false
+            ? language === "ru" ? "HTTPS недоступен" : "HTTPS is unavailable"
+            : t.noData,
+      details: https ? (
+        <div className="friendly-details">
+          <p><strong>{t.httpStatus}:</strong> {https.status_code ?? t.noData}</p>
+          <p><strong>{t.finalUrl}:</strong> {https.final_url ?? t.noData}</p>
+        </div>
+      ) : null,
+    },
+    {
+      key: "tls",
+      label: t.tls,
+      status:
+        tls?.valid === true && tls.expired !== true
+          ? t.valid
+          : tls?.expired === true
+            ? t.expired
+            : tls?.valid === false
+              ? t.invalid
+              : t.noData,
+      good: tls?.valid === true && tls.expired !== true,
+      value:
+        tls?.valid === true && tls.expired !== true
+          ? t.valid
+          : tls?.expired === true
+            ? t.expired
+            : tls?.valid === false
+              ? t.invalid
+              : t.noData,
+      details: tls ? (
+        <div className="friendly-details">
+          <p><strong>{t.daysLeft}:</strong> {tls.days_until_expiration ?? t.noData}</p>
+          <p><strong>{t.certificateUntil}:</strong> {tls.not_after ?? t.noData}</p>
+        </div>
+      ) : null,
+    },
   ];
 
   return (
@@ -224,9 +468,7 @@ function App() {
                     <path d="m13 20 5 5 10-11" />
                   </svg>
                 </span>
-                <span>
-                  Secure<span className="brand-light">Check</span>
-                </span>
+                <span>Secure<span className="brand-light">Check</span></span>
               </Link>
 
               <nav className="desktop-nav">
@@ -246,62 +488,39 @@ function App() {
                     onClick={() => setLanguageMenuOpen(!languageMenuOpen)}
                   >
                     <span className="language-globe">◎</span>
-
                     <span className="language-current">
                       {language === "ru" ? "Русский (RU)" : "English (EN)"}
                     </span>
-
-                    <span
-                      className={`language-chevron ${
-                        languageMenuOpen ? "is-open" : ""
-                      }`}
-                    >
-                      ⌄
-                    </span>
+                    <span className={`language-chevron ${languageMenuOpen ? "is-open" : ""}`}>⌄</span>
                   </button>
 
                   {languageMenuOpen && (
-                    <div
-                      className="language-options"
-                      role="listbox"
-                      aria-label="Language"
-                    >
+                    <div className="language-options" role="listbox" aria-label="Language">
                       <button
                         type="button"
                         role="option"
                         aria-selected={language === "ru"}
-                        className={`language-option ${
-                          language === "ru" ? "selected" : ""
-                        }`}
+                        className={`language-option ${language === "ru" ? "selected" : ""}`}
                         onClick={() => {
                           setLanguage("ru");
                           setLanguageMenuOpen(false);
                         }}
                       >
-                        <span>🇷🇺</span>
-                        <span>Русский (RU)</span>
-                        {language === "ru" && (
-                          <span className="language-check">✓</span>
-                        )}
+                        <span>🇷🇺</span><span>Русский (RU)</span>
+                        {language === "ru" && <span className="language-check">✓</span>}
                       </button>
-
                       <button
                         type="button"
                         role="option"
                         aria-selected={language === "en"}
-                        className={`language-option ${
-                          language === "en" ? "selected" : ""
-                        }`}
+                        className={`language-option ${language === "en" ? "selected" : ""}`}
                         onClick={() => {
                           setLanguage("en");
                           setLanguageMenuOpen(false);
                         }}
                       >
-                        <span>🇬🇧</span>
-                        <span>English (EN)</span>
-                        {language === "en" && (
-                          <span className="language-check">✓</span>
-                        )}
+                        <span>🇬🇧</span><span>English (EN)</span>
+                        {language === "en" && <span className="language-check">✓</span>}
                       </button>
                     </div>
                   )}
@@ -316,19 +535,9 @@ function App() {
             <main>
               <section className="hero" id="scanner">
                 <div className="hero-glow" />
-
                 <div className="hero-copy">
-                  <div className="eyebrow">
-                    <span className="live-dot" />
-                    {t.badge}
-                  </div>
-
-                  <h1>
-                    {t.titleStart}
-                    <br />
-                    <span>{t.titleEnd}</span>
-                  </h1>
-
+                  <div className="eyebrow"><span className="live-dot" />{t.badge}</div>
+                  <h1>{t.titleStart}<br /><span>{t.titleEnd}</span></h1>
                   <p className="hero-description">{t.subtitle}</p>
 
                   <form className="scan-form" onSubmit={handleScan}>
@@ -337,7 +546,6 @@ function App() {
                         <circle cx="11" cy="11" r="7" />
                         <path d="m16 16 5 5" />
                       </svg>
-
                       <input
                         value={domain}
                         onChange={(event) => setDomain(event.target.value)}
@@ -347,12 +555,7 @@ function App() {
                         required
                       />
                     </div>
-
-                    <button
-                      className="scan-button"
-                      type="submit"
-                      disabled={loading}
-                    >
+                    <button className="scan-button" type="submit" disabled={loading}>
                       {loading ? t.scanning : t.scan}
                       {!loading && <span aria-hidden="true"> ↗</span>}
                     </button>
@@ -366,21 +569,13 @@ function App() {
                     {t.privacy}
                   </p>
 
-                  {error && (
-                    <div className="error-message" role="alert">
-                      {error}
-                    </div>
-                  )}
+                  {error && <div className="error-message" role="alert">{error}</div>}
                 </div>
 
-                <div
-                  className="hero-visual"
-                  aria-label="Security analytics illustration"
-                >
+                <div className="hero-visual" aria-label="Security analytics illustration">
                   <div className="orbit orbit-one" />
                   <div className="orbit orbit-two" />
                   <div className="visual-grid" />
-
                   <div className="shield-core">
                     <svg viewBox="0 0 100 100" aria-hidden="true">
                       <path d="M50 7 83 19v25c0 22-14 38-33 49C31 82 17 66 17 44V19L50 7Z" />
@@ -388,61 +583,32 @@ function App() {
                     </svg>
                     <span className="core-pulse" />
                   </div>
-
                   <div className="floating-chip chip-top">
                     <span className="chip-icon">↗</span>
-                    <span>
-                      <b>HTTPS / TLS</b>
-                      <small>Encrypted connection</small>
-                    </span>
+                    <span><b>HTTPS / TLS</b><small>Encrypted connection</small></span>
                     <span className="chip-status">●</span>
                   </div>
-
                   <div className="floating-chip chip-bottom">
                     <span className="chip-icon">{`{ }`}</span>
-                    <span>
-                      <b>DNS / DMARC</b>
-                      <small>Domain configuration</small>
-                    </span>
+                    <span><b>DNS / DMARC</b><small>Domain configuration</small></span>
                     <span className="chip-status">●</span>
                   </div>
-
-                  <div className="visual-caption">
-                    <span className="live-dot" />
-                    <span>DOMAIN INTELLIGENCE</span>
-                  </div>
+                  <div className="visual-caption"><span className="live-dot" /><span>DOMAIN INTELLIGENCE</span></div>
                 </div>
               </section>
 
               <section className="trust-strip">
-                <div>
-                  <span className="strip-number">01</span>
-                  <span>DNS & EMAIL SECURITY</span>
-                </div>
-                <div>
-                  <span className="strip-number">02</span>
-                  <span>HTTPS & TLS ANALYSIS</span>
-                </div>
-                <div>
-                  <span className="strip-number">03</span>
-                  <span>SECURITY HEADERS</span>
-                </div>
-                <div>
-                  <span className="strip-number">04</span>
-                  <span>RISK SCORE</span>
-                </div>
+                <div><span className="strip-number">01</span><span>DNS & EMAIL SECURITY</span></div>
+                <div><span className="strip-number">02</span><span>HTTPS & TLS ANALYSIS</span></div>
+                <div><span className="strip-number">03</span><span>SECURITY HEADERS</span></div>
+                <div><span className="strip-number">04</span><span>RISK SCORE</span></div>
               </section>
 
               {result && (
-                <section
-                  className="results-section section-wrap"
-                  id="results"
-                >
+                <section className="results-section section-wrap" id="results">
                   <div className="section-heading">
                     <div>
-                      <div className="eyebrow">
-                        <span className="live-dot" /> {t.report}
-                      </div>
+                      <div className="eyebrow"><span className="live-dot" />{t.report}</div>
                       <h2>{result.domain ?? domain}</h2>
                     </div>
                     <span className="result-badge">{t.available}</span>
@@ -451,40 +617,59 @@ function App() {
                   <div className="results-grid">
                     <article className="result-card score-card">
                       <span className="card-label">{t.score}</span>
-
-                      <div className="score-number">
-                        {score ?? "—"}<span>/100</span>
-                      </div>
-
+                      <div className="score-number">{score ?? "—"}<span>/100</span></div>
                       <div className="score-track">
                         <div
                           className="score-fill"
                           style={{
-                            width: `${
-                              typeof score === "number"
-                                ? Math.max(0, Math.min(100, score))
-                                : 0
-                            }%`,
+                            width: `${typeof score === "number" ? Math.max(0, Math.min(100, score)) : 0}%`,
                           }}
                         />
                       </div>
-
-                      <div className="score-grade">
-                        {t.grade}: {grade ?? "unknown"}
-                      </div>
+                      <div className="score-grade">{t.grade}: {gradeLabel}</div>
+                      {result.security_score?.disclaimer && (
+                        <p className="score-disclaimer">{t.disclaimer}</p>
+                      )}
                     </article>
 
                     {checks.map((check) => (
                       <article className="result-card" key={check.key}>
                         <span className="card-label">{check.label}</span>
-
-                        <div className="check-card-value">
-                          {check.value === undefined ? "—" : t.available}
+                        <div className="check-card-value">{check.status}</div>
+                        <div className={`check-value ${check.good ? "text-good" : ""}`}>
+                          {check.value}
                         </div>
+                        
+                          {check.details && (
+                            <div className="check-details">
+                              <button
+                                type="button"
+                                className="details-toggle"
+                                aria-expanded={expandedRecords.includes(check.key)}
+                                onClick={() => {
+                                  setExpandedRecords((current) =>
+                                    current.includes(check.key)
+                                      ? current.filter((key) => key !== check.key)
+                                      : [...current, check.key]
+                                  );
+                                }}
+                              >
+                                {expandedRecords.includes(check.key)
+                                  ? t.hideDetails
+                                  : t.details}
+                                <span aria-hidden="true">
+                                  {expandedRecords.includes(check.key) ? "−" : "+"}
+                                </span>
+                              </button>
 
-                        <pre className="json-preview">
-                          {displayValue(check.value, language)}
-                        </pre>
+                              {expandedRecords.includes(check.key) && (
+                                <div className="check-details-content">
+                                  {check.details}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
                       </article>
                     ))}
                   </div>
@@ -492,81 +677,98 @@ function App() {
                   {result.security_headers?.assessment && (
                     <article className="result-card header-assessment">
                       <h3>{t.headers}</h3>
-
                       <div className="assessment-list">
-                        {Object.entries(
-                          result.security_headers.assessment,
-                        ).map(([key, item]) => (
-                          <div className="assessment-row" key={key}>
-                            <div>
-                              <strong>{item.name ?? key}</strong>
-                              {item.message && <p>{item.message}</p>}
+                        {Object.entries(result.security_headers.assessment)
+                          .filter(([key]) => key !== "content_security_policy_report_only")
+                          .map(([key, item]) => (
+                            <div className="assessment-row" key={key}>
+                              <div>
+                                <strong>{item.name ?? key}</strong>
+                                {item.description && <p>{item.description}</p>}
+                                {item.message && <p>{item.message}</p>}
+                              </div>
+                              <span
+                                className={`assessment-status ${
+                                  item.status === "present"
+                                    ? "good"
+                                    : item.status === "report_only"
+                                      ? "neutral"
+                                      : item.status === "missing"
+                                        ? "warning"
+                                        : "neutral"
+                                }`}
+                              >
+                                {item.status === "report_only"
+                                  ? t.reportOnly
+                                  : item.status === "present"
+                                    ? t.present
+                                    : item.status === "missing"
+                                      ? t.missing
+                                      : t.noData}
+                              </span>
                             </div>
+                          ))}
+                      </div>
+                    </article>
+                  )}
 
-                            <span
-                              className={`assessment-status ${
-                                item.present ? "good" : "warning"
-                              }`}
-                            >
-                              {item.status === "report_only"
-                                ? t.reportOnly
-                                : item.present
-                                  ? t.present
-                                  : t.missing}
-                            </span>
-                          </div>
+                  {recommendations.length > 0 && (
+                    <article className="result-card recommendations-card">
+                      <h3>{t.recommendations}</h3>
+                      <div className="report-findings">
+                        {recommendations.map((item, index) => (
+                          <article className="report-finding" key={`${item.title}-${index}`}>
+                            <div className="report-finding-heading">
+                              <h3>{item.title || (language === "ru" ? "Рекомендация" : "Recommendation")}</h3>
+                              <span className={`severity-${item.severity.toLowerCase()}`}>
+                                {language === "ru"
+                                  ? item.severity === "high"
+                                    ? t.priorityHigh
+                                    : item.severity === "medium"
+                                      ? t.priorityMedium
+                                      : t.priorityLow
+                                  : item.severity === "high"
+                                    ? t.priorityHigh
+                                    : item.severity === "medium"
+                                      ? t.priorityMedium
+                                      : t.priorityLow}
+                              </span>
+                            </div>
+                            {item.message && <p>{item.message}</p>}
+                            <p className="report-recommendation">
+                              <strong>{t.whatToDo}</strong>{" "}{item.recommendation}
+                            </p>
+                          </article>
                         ))}
                       </div>
                     </article>
                   )}
 
-                  {recommendations && recommendations.length > 0 && (
-                    <article className="result-card recommendations-card">
-                      <h3>{t.recommendations}</h3>
-                      <ul>
-                        {recommendations.map((recommendation, index) => (
-                          <li key={`${index}-${recommendation}`}>
-                            {recommendation}
-                          </li>
-                        ))}
-                      </ul>
-                    </article>
+                  {result.id !== undefined && (
+                    <div className="full-report-link">
+                      <Link to={`/report/${result.id}`}>{t.reportLink} ↗</Link>
+                    </div>
                   )}
                 </section>
               )}
 
               <section className="features-section section-wrap" id="features">
                 <div className="section-heading">
-                  <div>
-                    <div className="eyebrow">SECURECHECK PLATFORM</div>
-                    <h2>{t.featuresTitle}</h2>
-                  </div>
+                  <div><div className="eyebrow">SECURECHECK PLATFORM</div><h2>{t.featuresTitle}</h2></div>
                   <span className="section-index">01 — 03</span>
                 </div>
-
                 <div className="feature-grid">
                   <article className="feature-card">
-                    <span className="feature-icon">⌘</span>
-                    <span className="feature-index">01 / DNS</span>
-                    <h3>{t.feature1}</h3>
-                    <p>{t.feature1Text}</p>
-                    <span className="feature-arrow">↗</span>
+                    <span className="feature-icon">⌘</span><span className="feature-index">01 / DNS</span>
+                    <h3>{t.feature1}</h3><p>{t.feature1Text}</p><span className="feature-arrow">↗</span>
                   </article>
-
                   <article className="feature-card">
-                    <span className="feature-icon">⌁</span>
-                    <span className="feature-index">02 / ENCRYPTION</span>
-                    <h3>{t.feature2}</h3>
-                    <p>{t.feature2Text}</p>
-                    <span className="feature-arrow">↗</span>
+                    <span className="feature-icon">⌁</span><span className="feature-index">02 / ENCRYPTION</span>
+                    <h3>{t.feature2}</h3><p>{t.feature2Text}</p><span className="feature-arrow">↗</span>
                   </article>
-
                   <article className="feature-card">
-                    <span className="feature-icon">◈</span>
-                    <span className="feature-index">03 / HTTP</span>
-                    <h3>{t.feature3}</h3>
-                    <p>{t.feature3Text}</p>
-                    <span className="feature-arrow">↗</span>
+                    <span className="feature-icon">◈</span><span className="feature-index">03 / HTTP</span>
+                    <h3>{t.feature3}</h3><p>{t.feature3Text}</p><span className="feature-arrow">↗</span>
                   </article>
                 </div>
               </section>
@@ -574,12 +776,10 @@ function App() {
               <section className="how-section section-wrap" id="how">
                 <div className="eyebrow">SIMPLE WORKFLOW</div>
                 <h2>{t.howTitle}</h2>
-
                 <div className="steps-grid">
                   {[t.step1, t.step2, t.step3].map((step, index) => (
                     <div className="step-item" key={step}>
-                      <span className="step-number">0{index + 1}</span>
-                      <p>{step}</p>
+                      <span className="step-number">0{index + 1}</span><p>{step}</p>
                     </div>
                   ))}
                 </div>
@@ -594,11 +794,8 @@ function App() {
                     <path d="m13 20 5 5 10-11" />
                   </svg>
                 </span>
-                <span>
-                  Secure<span className="brand-light">Check</span>
-                </span>
+                <span>Secure<span className="brand-light">Check</span></span>
               </Link>
-
               <p>{t.footer}</p>
               <span className="footer-version">SECURECHECK / 01.0</span>
             </footer>

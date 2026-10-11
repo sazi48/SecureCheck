@@ -45,11 +45,16 @@ class SecurityHeaderCheckResult(BaseModel):
     status: str
     message: str
 
+
+
 class SecurityHeadersResult(BaseModel):
     available: bool
+    status_code: int | None
     url: str | None
     headers: dict[str, str | None]
     assessment: dict[str, SecurityHeaderCheckResult]
+
+
     
 class SecurityFinding(BaseModel):
     severity: str
@@ -58,7 +63,7 @@ class SecurityFinding(BaseModel):
     recommendation: str
 
 class SecurityScoreResult(BaseModel):
-    score: int
+    score: int | None
     grade: str
     findings: list[SecurityFinding]
     disclaimer: str

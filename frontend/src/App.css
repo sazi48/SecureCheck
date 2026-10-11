@@ -2382,3 +2382,610 @@ h4 {
     transition: none;
   }
 }
+
+.report-header-message {
+    margin-top: 10px;
+    color: var(--text-secondary, #8da2bb);
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+
+.report-header-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.report-header-item {
+    padding: 22px 0;
+    border-bottom: 1px solid var(--border-color, #263746);
+}
+
+.report-header-item:last-child {
+    border-bottom: none;
+}
+
+.report-header-item-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.report-header-item-heading h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.report-header-item-heading span {
+    flex-shrink: 0;
+    padding: 10px 13px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+}
+
+.report-header-item > p {
+    margin: 10px 0 0;
+    color: var(--text-secondary, #8da2bb);
+    line-height: 1.6;
+}
+
+.report-header-item .report-header-message {
+    margin-top: 6px;
+    font-size: 0.9rem;
+}
+
+.report-header-item.status-good .report-header-item-heading span {
+    color: #5ce8cf;
+    background: rgba(51, 199, 176, 0.1);
+}
+
+.report-header-item.status-warning .report-header-item-heading span {
+    color: #ffb454;
+    background: rgba(255, 180, 84, 0.1);
+}
+
+.report-header-item.status-neutral .report-header-item-heading span {
+    color: #a8b8ca;
+    background: rgba(168, 184, 202, 0.1);
+}
+
+@media (max-width: 600px) {
+    .report-header-item-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+
+/* Readable scan result details */
+
+.check-card-value {
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.check-value {
+  margin-top: 8px;
+  color: var(--text-secondary, #64748b);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.check-value.text-good {
+  color: var(--success, #16845b);
+}
+
+.check-details {
+  margin-top: 16px;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+  padding-top: 12px;
+}
+
+.details-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent, #4f46e5);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.details-toggle span {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.details-toggle:hover {
+  opacity: 0.8;
+}
+
+.details-toggle:focus-visible {
+  outline: 2px solid var(--accent, #4f46e5);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.check-details-content {
+  padding-top: 10px;
+  animation: details-appear 180ms ease-out;
+}
+
+.friendly-details {
+  min-width: 0;
+  color: var(--text-secondary, #64748b);
+  font-size: 0.88rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.friendly-details p {
+  margin: 8px 0;
+}
+
+.friendly-details strong {
+  color: var(--text-primary, #0f172a);
+}
+
+.friendly-details ul {
+  margin: 6px 0 14px;
+  padding-left: 20px;
+}
+
+.friendly-details li {
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+
+.record-value {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0 14px;
+  padding: 12px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  background: var(--surface-secondary, #f8fafc);
+  color: var(--text-primary, #0f172a);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.assessment-status.neutral {
+  color: var(--text-secondary, #64748b);
+  background: var(--surface-secondary, #f1f5f9);
+}
+
+.score-disclaimer {
+  margin-top: 14px;
+  color: var(--text-secondary, #64748b);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.full-report-link {
+  margin-top: 24px;
+  text-align: center;
+}
+
+.full-report-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent, #4f46e5);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.full-report-link a:hover {
+  text-decoration: underline;
+}
+
+@keyframes details-appear {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-details-content {
+    animation: none;
+  }
+}
+
+
+
+/* ========================================
+   SecureCheck — refined scan results
+   ======================================== */
+
+.results-section {
+  padding-top: 72px;
+}
+
+.results-section .section-heading {
+  margin-bottom: 24px;
+}
+
+.results-grid {
+  align-items: stretch;
+  gap: 18px;
+}
+
+.result-card {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid #263b50;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #111e2d 0%, #0c1623 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.result-card:hover {
+  border-color: #34516b;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+
+.result-card.score-card {
+  border-color: rgba(66, 220, 176, 0.3);
+  background: linear-gradient(145deg, #11272c 0%, #101c29 100%);
+}
+
+.card-label {
+  display: block;
+  color: #91a8bd;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+.score-number {
+  margin: 18px 0;
+  color: #55e6bd;
+  font-size: 48px;
+  line-height: 1.1;
+  letter-spacing: -2px;
+}
+
+.score-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #26394b;
+}
+
+.score-fill {
+  border-radius: inherit;
+  background: linear-gradient(90deg, #22c997, #65ead4);
+}
+
+.score-grade {
+  color: #c0cfdd;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.score-disclaimer {
+  margin-top: 14px;
+  color: #8ea3b8;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* Check status and summary */
+
+.check-card-value {
+  margin: 14px 0 8px;
+  color: #edf5fc;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.check-value {
+  margin-top: 6px;
+  color: #a6b9cb;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.check-value.text-good {
+  color: #61e5c1;
+}
+
+/* Expandable details panel */
+
+.check-details {
+  margin-top: 20px;
+  border: 1px solid #263d54;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(5, 15, 27, 0.35);
+}
+
+.details-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: #142438;
+  color: #7dbbff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.details-toggle:hover {
+  background: #1a3048;
+  color: #a5d2ff;
+}
+
+.details-toggle:focus-visible {
+  outline: 2px solid #65ead4;
+  outline-offset: -3px;
+}
+
+.details-toggle span {
+  flex: 0 0 auto;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.check-details-content {
+  padding: 16px;
+  animation: details-appear 180ms ease-out;
+}
+
+.friendly-details {
+  min-width: 0;
+  color: #b4c6d8;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.friendly-details p {
+  margin: 0 0 12px;
+}
+
+.friendly-details p:last-child {
+  margin-bottom: 0;
+}
+
+.friendly-details strong {
+  color: #e2edf7;
+  font-weight: 600;
+}
+
+.friendly-details ul {
+  display: grid;
+  gap: 7px;
+  margin: 6px 0 16px;
+  padding-left: 19px;
+}
+
+.friendly-details li {
+  padding-left: 3px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.friendly-details li::marker {
+  color: #65ead4;
+}
+
+/* DNS / SPF / DMARC technical records */
+
+.record-value {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0 14px;
+  padding: 13px 14px;
+  border: 1px solid #29445d;
+  border-radius: 10px;
+  background: #091522;
+  color: #d6e9fb;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* HTTP security header assessments */
+
+.header-assessment,
+.recommendations-card {
+  margin-top: 18px;
+}
+
+.header-assessment h3,
+.recommendations-card > h3 {
+  margin: 0 0 16px;
+  color: #e8f1fa;
+  font-size: 16px;
+}
+
+.assessment-row {
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 0;
+  border-color: #25384b;
+}
+
+.assessment-row > div {
+  min-width: 0;
+}
+
+.assessment-row strong {
+  color: #e0ebf5;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.assessment-row p {
+  color: #9db1c4;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.assessment-status {
+  text-align: center;
+  line-height: 1.5;
+}
+
+.assessment-status.good {
+  color: #65e6be;
+  background: rgba(43, 207, 153, 0.12);
+}
+
+.assessment-status.warning {
+  color: #f3c77f;
+  background: rgba(243, 199, 127, 0.1);
+}
+
+.assessment-status.neutral {
+  color: #a9c4df;
+  background: rgba(125, 187, 255, 0.1);
+}
+
+/* Recommendations */
+
+.report-finding {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #293e52;
+  border-radius: 12px;
+  background: rgba(7, 17, 29, 0.35);
+}
+
+.report-finding-heading {
+  gap: 12px;
+}
+
+.report-finding-heading h3 {
+  min-width: 0;
+  color: #e3edf7;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.report-finding > p {
+  color: #a8bacb;
+  font-size: 12px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.report-finding .report-recommendation {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #293e52;
+}
+
+.report-recommendation strong {
+  color: #d9e8f5;
+}
+
+@keyframes details-appear {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 780px) {
+  .results-section {
+    padding-top: 52px;
+  }
+
+  .results-grid {
+    gap: 12px;
+  }
+
+  .result-card {
+    padding: 18px;
+  }
+
+  .check-details-content {
+    padding: 12px;
+  }
+
+  .assessment-row {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .results-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .results-grid .score-card {
+    grid-column: auto;
+  }
+
+  .result-card {
+    padding: 17px;
+  }
+
+  .check-card-value {
+    font-size: 17px;
+  }
+
+  .assessment-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-details-content {
+    animation: none;
+  }
+
+  .result-card,
+  .details-toggle {
+    transition: none;
+  }
+}

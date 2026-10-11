@@ -1,11 +1,12 @@
+
+from copy import deepcopy
+
 from fastapi import APIRouter, HTTPException
 
 from app.database import SessionLocal
 from app.models.scan_history import ScanHistory
-from app.models.scan import ScanHistoryResponse
+from app.models.scan import ScanHistoryResponse, ScanRequest, ScanResponse
 from app.services.scan_storage import save_scan
-
-from app.models.scan import ScanRequest, ScanResponse
 from app.services.domain import is_valid_domain
 from app.services.dns_checker import check_dns, check_spf, check_dmarc
 from app.services.https_checker import check_https
@@ -15,13 +16,27 @@ from app.services.security_score import calculate_security_score
 
 router = APIRouter()
 
+
+def sanitize_scan_result(result: dict) -> dict:
+    """Удаляет потенциально чувствительные HTTP-заголовки."""
+    safe_result = deepcopy(result)
+
+    security_headers = safe_result.get("security_headers")
+
+    if isinstance(security_headers, dict):
+        security_headers.pop("response_headers", None)
+
+    return safe_result
+
+
 @router.post("/api/scan", response_model=ScanResponse)
 def scan_domain(request: ScanRequest):
     if not is_valid_domain(request.domain):
         raise HTTPException(
-        status_code=400,
-        detail="Invalid domain",
+            status_code=400,
+            detail="Invalid domain",
         )
+
     dns_result = check_dns(request.domain)
     spf_result = check_spf(request.domain)
     dmarc_result = check_dmarc(request.domain)
@@ -60,9 +75,11 @@ def scan_domain(request: ScanRequest):
 
     return result
 
+
 @router.get("/api/scans", response_model=list[ScanHistoryResponse])
 def get_scan_history():
     db = SessionLocal()
+
     try:
         scans = (
             db.query(ScanHistory)
@@ -76,10 +93,38 @@ def get_scan_history():
                 "id": scan.id,
                 "domain": scan.domain,
                 "created_at": scan.created_at.isoformat(),
-                "result": scan.result,
+                "result": sanitize_scan_result(scan.result),
             }
             for scan in scans
         ]
+
+    finally:
+        db.close()
+
+
+@router.get("/api/scans/{scan_id}", response_model=ScanHistoryResponse)
+def get_scan_by_id(scan_id: int):
+    db = SessionLocal()
+
+    try:
+        scan = (
+            db.query(ScanHistory)
+            .filter(ScanHistory.id == scan_id)
+            .first()
+        )
+
+        if scan is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Scan not found",
+            )
+
+        return {
+            "id": scan.id,
+            "domain": scan.domain,
+            "created_at": scan.created_at.isoformat(),
+            "result": sanitize_scan_result(scan.result),
+        }
 
     finally:
         db.close()
