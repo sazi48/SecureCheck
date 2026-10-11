@@ -55,9 +55,20 @@ export default function HistoryPage() {
             setLoading(true);
             setError("");
 
+            
+            const token = localStorage.getItem("securecheck_access_token");
+
+            if (!token) {
+                throw new Error("Для просмотра истории необходимо войти в аккаунт.");
+            }
+
             const response = await fetch(`${API_URL}/api/scans`, {
-            signal: controller.signal,
+                signal: controller.signal,
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
             });
+
 
             if (!response.ok) {
             throw new Error(`Ошибка сервера: ${response.status}`);

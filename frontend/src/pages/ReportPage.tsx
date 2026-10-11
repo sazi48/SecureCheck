@@ -161,10 +161,23 @@ export default function ReportPage() {
                 setError("");
                 setReport(null);
 
+                
+                const token = localStorage.getItem("securecheck_access_token");
+
+                if (!token) {
+                    throw new Error("Для просмотра отчёта необходимо войти в аккаунт.");
+                }
+
                 const response = await fetch(
                     `http://127.0.0.1:8000/api/scans/${id}`,
-                    { signal: controller.signal },
+                    {
+                        signal: controller.signal,
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                        },
+                    },
                 );
+
 
                 if (response.status === 404) {
                     throw new Error("Отчёт не найден.");

@@ -1,8 +1,12 @@
+
 from copy import deepcopy
 from ipaddress import ip_address
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
+from app.api.auth import DatabaseSession, get_current_user
 from app.database import SessionLocal
 from app.models.scan_history import ScanHistory
 from app.models.scan import (
@@ -10,6 +14,7 @@ from app.models.scan import (
     ScanRequest,
     ScanResponse,
 )
+from app.models.user import User
 from app.services.scan_storage import save_scan
 from app.services.domain import is_valid_domain
 from app.services.dns_checker import (
@@ -24,7 +29,10 @@ from app.services.security_headers_checker import (
 )
 from app.services.security_score import calculate_security_score
 
+
 router = APIRouter()
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def sanitize_scan_result(result: dict) -> dict:
@@ -47,7 +55,6 @@ def validate_scan_target(domain: str) -> None:
             detail="Invalid domain",
         )
 
-    # IP-адреса нельзя передавать как доменные имена.
     try:
         ip_address(domain)
     except ValueError:
@@ -60,7 +67,11 @@ def validate_scan_target(domain: str) -> None:
 
 
 @router.post("/api/scan", response_model=ScanResponse)
-def scan_domain(request: ScanRequest):
+def scan_domain(
+    request: ScanRequest,
+    current_user: CurrentUser,
+    db: DatabaseSession,
+):
     validate_scan_target(request.domain)
 
     try:
@@ -93,13 +104,12 @@ def scan_domain(request: ScanRequest):
             detail="Scan failed",
         )
 
-    db = SessionLocal()
-
     try:
         save_scan(
             db=db,
             domain=request.domain,
             result=result,
+            user_id=current_user.id,
         )
     except Exception:
         db.rollback()
@@ -107,8 +117,6 @@ def scan_domain(request: ScanRequest):
             status_code=500,
             detail="Failed to save scan results",
         )
-    finally:
-        db.close()
 
     return result
 
@@ -117,55 +125,56 @@ def scan_domain(request: ScanRequest):
     "/api/scans",
     response_model=list[ScanHistoryResponse],
 )
-def get_scan_history():
-    db = SessionLocal()
+def get_scan_history(
+    current_user: CurrentUser,
+    db: DatabaseSession,
+):
+    scans = (
+        db.query(ScanHistory)
+        .filter(ScanHistory.user_id == current_user.id)
+        .order_by(ScanHistory.id.desc())
+        .limit(50)
+        .all()
+    )
 
-    try:
-        scans = (
-            db.query(ScanHistory)
-            .order_by(ScanHistory.id.desc())
-            .limit(50)
-            .all()
-        )
-
-        return [
-            {
-                "id": scan.id,
-                "domain": scan.domain,
-                "created_at": scan.created_at.isoformat(),
-                "result": sanitize_scan_result(scan.result),
-            }
-            for scan in scans
-        ]
-    finally:
-        db.close()
+    return [
+        {
+            "id": scan.id,
+            "domain": scan.domain,
+            "created_at": scan.created_at.isoformat(),
+            "result": sanitize_scan_result(scan.result),
+        }
+        for scan in scans
+    ]
 
 
 @router.get(
     "/api/scans/{scan_id}",
     response_model=ScanHistoryResponse,
 )
-def get_scan_by_id(scan_id: int):
-    db = SessionLocal()
+def get_scan_by_id(
+    scan_id: int,
+    current_user: CurrentUser,
+    db: DatabaseSession,
+):
+    scan = (
+        db.query(ScanHistory)
+        .filter(
+            ScanHistory.id == scan_id,
+            ScanHistory.user_id == current_user.id,
+        )
+        .first()
+    )
 
-    try:
-        scan = (
-            db.query(ScanHistory)
-            .filter(ScanHistory.id == scan_id)
-            .first()
+    if scan is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Scan not found",
         )
 
-        if scan is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Scan not found",
-            )
-
-        return {
-            "id": scan.id,
-            "domain": scan.domain,
-            "created_at": scan.created_at.isoformat(),
-            "result": sanitize_scan_result(scan.result),
-        }
-    finally:
-        db.close()
+    return {
+        "id": scan.id,
+        "domain": scan.domain,
+        "created_at": scan.created_at.isoformat(),
+        "result": sanitize_scan_result(scan.result),
+    }
