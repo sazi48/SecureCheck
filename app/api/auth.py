@@ -1,7 +1,22 @@
-
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt.exceptions import InvalidTokenError
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
+from app.database import SessionLocal
+from app.limiter import limiter
+from app.models.consent import ConsentRecord
+from app.models.user import User
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt.exceptions import InvalidTokenError
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -103,13 +118,17 @@ class TokenResponse(BaseModel):
     user: UserResponse
 
 
-
 @router.post(
     "/register",
     response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def register(data: RegisterRequest, db: DatabaseSession):
+@limiter.limit("3/minute")
+def register(
+    request: Request,
+    data: RegisterRequest,
+    db: DatabaseSession,
+):
     # 1. Проверяем согласие на обработку персональных данных.
     if not data.consent:
         raise HTTPException(
@@ -172,7 +191,12 @@ def register(data: RegisterRequest, db: DatabaseSession):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(data: LoginRequest, db: DatabaseSession):
+@limiter.limit("5/minute")
+def login(
+    request: Request,
+    data: LoginRequest,
+    db: DatabaseSession,
+):
     email = str(data.email).strip().lower()
 
     user = db.scalar(

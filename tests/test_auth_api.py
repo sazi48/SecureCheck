@@ -1,4 +1,4 @@
-
+from app.limiter import limiter
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, func
@@ -37,8 +37,11 @@ def test_db():
     engine.dispose()
 
 
+
 @pytest.fixture
 def client(test_db):
+    limiter.reset()
+
     def override_get_db():
         with test_db() as db:
             yield db
@@ -50,6 +53,8 @@ def client(test_db):
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+        limiter.reset()
+
 
 
 def registration_payload():

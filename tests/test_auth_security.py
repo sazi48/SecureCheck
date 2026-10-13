@@ -1,4 +1,4 @@
-
+from app.limiter import limiter
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -17,6 +17,7 @@ from app.models.user import User
 
 @pytest.fixture
 def security_client():
+    limiter.reset()
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -42,6 +43,7 @@ def security_client():
             yield test_client, TestingSessionLocal
     finally:
         app.dependency_overrides.pop(get_db, None)
+        limiter.reset()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
 
