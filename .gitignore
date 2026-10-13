@@ -28,3 +28,9 @@ frontend/dist/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local audit archive
+/SecureCheck-audit.zip
+
+# Temporary test backups
+*.bak
