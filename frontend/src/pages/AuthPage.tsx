@@ -160,6 +160,9 @@ export default function AuthPage() {
                 "securecheck_access_token",
                 data.access_token
             );
+
+            window.dispatchEvent(new Event("securecheck-auth-changed"));
+            navigate("/");
             navigate("/");
         } catch (err) {
             setError(

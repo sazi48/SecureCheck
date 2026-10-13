@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import "./App.css";
 import { Link, Route, Routes } from "react-router-dom";
 import HistoryPage from "./pages/HistoryPage";
@@ -228,6 +228,19 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(
     () => Boolean(localStorage.getItem("securecheck_access_token"))
   );
+  useEffect(() => {
+  const syncAuthState = () => {
+    setIsLoggedIn(
+      Boolean(localStorage.getItem("securecheck_access_token"))
+    );
+  };
+
+  window.addEventListener("securecheck-auth-changed", syncAuthState);
+
+  return () => {
+    window.removeEventListener("securecheck-auth-changed", syncAuthState);
+  };
+}, []);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const [domain, setDomain] = useState("");
   const [loading, setLoading] = useState(false);
@@ -554,6 +567,7 @@ function App() {
                               className="profile-menu-item profile-logout"
                               onClick={() => {
                                 localStorage.removeItem("securecheck_access_token");
+                                sessionStorage.removeItem("securecheck_registration_email");
                                 setIsLoggedIn(false);
                                 setProfileMenuOpen(false);
                                 window.location.href = "/";
