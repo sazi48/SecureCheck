@@ -3,9 +3,9 @@ from copy import deepcopy
 from ipaddress import ip_address
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-
+from app.limiter import limiter
 from app.api.auth import DatabaseSession, get_current_user
 from app.database import SessionLocal
 from app.models.scan_history import ScanHistory
@@ -67,25 +67,27 @@ def validate_scan_target(domain: str) -> None:
 
 
 @router.post("/api/scan", response_model=ScanResponse)
+@limiter.limit("5/minute")
 def scan_domain(
-    request: ScanRequest,
+    request: Request,
+    scan_request: ScanRequest,
     current_user: CurrentUser,
     db: DatabaseSession,
 ):
-    validate_scan_target(request.domain)
+    validate_scan_target(scan_request.domain)
 
     try:
-        dns_result = check_dns(request.domain)
-        spf_result = check_spf(request.domain)
-        dmarc_result = check_dmarc(request.domain)
-        https_result = check_https(request.domain)
-        tls_result = check_tls(request.domain)
+        dns_result = check_dns(scan_request.domain)
+        spf_result = check_spf(scan_request.domain)
+        dmarc_result = check_dmarc(scan_request.domain)
+        https_result = check_https(scan_request.domain)
+        tls_result = check_tls(scan_request.domain)
         security_headers_result = check_security_headers(
-            request.domain
+            scan_request.domain
         )
 
         result = {
-            "domain": request.domain,
+            "domain": scan_request.domain,
             "dns": dns_result,
             "spf": spf_result,
             "dmarc": dmarc_result,
@@ -107,7 +109,7 @@ def scan_domain(
     try:
         save_scan(
             db=db,
-            domain=request.domain,
+            domain=scan_request.domain,
             result=result,
             user_id=current_user.id,
         )

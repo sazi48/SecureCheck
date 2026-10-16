@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-
+from app.limiter import limiter
 from app.main import app
 from app.api import scan as scan_api
 from app.api.auth import get_current_user, get_db
@@ -382,3 +382,41 @@ def test_scan_returns_500_when_saving_fails(
         response.json()["detail"]
         == "Failed to save scan results"
     )
+
+def test_scan_rate_limit_returns_429_and_stops_checks(
+    client, monkeypatch
+):
+    from unittest.mock import Mock
+
+    mock_scan_checks(monkeypatch)
+
+    check_dns_mock = Mock(
+        side_effect=lambda domain: {
+            "a": ["192.0.2.1"],
+            "aaaa": [],
+            "mx": [],
+            "txt": [],
+        }
+    )
+    monkeypatch.setattr(scan_api, "check_dns", check_dns_mock)
+
+    limiter.reset()
+
+    try:
+        responses = [
+            client.post(
+                "/api/scan",
+                json={"domain": "example.com"},
+            )
+            for _ in range(6)
+        ]
+
+        assert all(
+            response.status_code == 200
+            for response in responses[:5]
+        )
+        assert responses[5].status_code == 429
+
+        assert check_dns_mock.call_count == 5
+    finally:
+        limiter.reset()
