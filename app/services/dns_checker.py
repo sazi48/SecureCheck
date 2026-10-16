@@ -1,8 +1,19 @@
 import dns.resolver
 
+
 def get_dns_records(domain: str, record_type: str) -> list[str]:
     try:
-        answers = dns.resolver.resolve(domain, record_type)
+        answers = dns.resolver.resolve(
+            domain,
+            record_type,
+            lifetime=3.0,
+        )
+
+        if record_type.upper() == "TXT":
+            return [
+                b"".join(answer.strings).decode("utf-8", errors="replace")
+                for answer in answers
+            ]
 
         return [str(answer) for answer in answers]
 
@@ -14,8 +25,6 @@ def get_dns_records(domain: str, record_type: str) -> list[str]:
     ):
         return []
 
-    except Exception:
-        return[]
 
 def check_dns(domain: str) -> dict:
     return {
@@ -25,29 +34,27 @@ def check_dns(domain: str) -> dict:
         "txt": get_dns_records(domain, "TXT"),
     }
 
+
 def check_spf(domain: str) -> dict:
     txt_records = get_dns_records(domain, "TXT")
 
     for record in txt_records:
-            record = record.strip('"')
+        if record.startswith("v=spf1"):
+            return {
+                "found": True,
+                "record": record,
+            }
 
-            if record.startswith("v=spf1"):
-                return {
-                    "found": True,
-                    "record": record,
-                }
-        
     return {
         "found": False,
         "record": None,
     }
 
+
 def check_dmarc(domain: str) -> dict:
     records = get_dns_records(f"_dmarc.{domain}", "TXT")
 
     for record in records:
-        record = record.strip('"')
-        
         if record.startswith("v=DMARC1"):
             return {
                 "found": True,
@@ -59,7 +66,7 @@ def check_dmarc(domain: str) -> dict:
         "record": None,
     }
 
+
 if __name__ == "__main__":
     result = check_dns("example.com")
-
     print(result)
