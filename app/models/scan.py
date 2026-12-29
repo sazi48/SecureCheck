@@ -1,27 +1,41 @@
-from pydantic import BaseModel, Field
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, Field, field_validator
 
 class ScanRequest(BaseModel):
     model_config = {
         "extra": "forbid"
     }
     
-    domain: str = Field(
-        min_length=1,
-        max_length=253
-    )
+    domain: str = Field(min_length=1, max_length=253)
+
+    @field_validator("domain", mode="before")
+    @classmethod
+    def normalize_domain(cls, value):
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if value.lower().startswith(("https://", "http://")):
+            if len(value) > 2048 or any(char.isspace() for char in value):
+                raise ValueError("Invalid URL")
+            url = urlsplit(value)
+            if not url.hostname or url.username is not None or url.port is not None:
+                raise ValueError("Enter a website URL without credentials or a port")
+            value = url.hostname
+        return value.lower()
 
 class DNSResult(BaseModel):
-    a: list[str]
-    aaaa: list[str]
-    mx: list[str]
-    txt: list[str]
+    a: list[str] | None
+    aaaa: list[str] | None
+    mx: list[str] | None
+    txt: list[str] | None
 
 class SPFResult(BaseModel):
-    found: bool
+    found: bool | None
     record: str | None
 
 class DMARCResult(BaseModel):
-    found: bool
+    found: bool | None
     record: str | None
 
 class HTTPSResult(BaseModel):
@@ -58,6 +72,7 @@ class SecurityHeadersResult(BaseModel):
 
     
 class SecurityFinding(BaseModel):
+    deduction: int = 0
     severity: str
     check: str
     message: str

@@ -124,33 +124,17 @@ def mock_scan_checks(monkeypatch):
         scanner, "is_valid_domain", lambda domain: True
     )
     monkeypatch.setattr(
-        scanner,
-        "check_dns",
-        lambda domain: {
-            "a": ["192.0.2.1"],
-            "aaaa": [],
-            "mx": [],
-            "txt": [],
-        },
+        scanner, 'get_dns_records',
+        lambda domain, kind: ['192.0.2.1'] if kind == 'A' else [],
     )
     monkeypatch.setattr(
-        scanner,
-        "check_spf",
-        lambda domain: {"found": False, "record": None},
-    )
-    monkeypatch.setattr(
-        scanner,
-        "check_dmarc",
-        lambda domain: {"found": False, "record": None},
-    )
-    monkeypatch.setattr(
-        scanner,
-        "check_https",
-        lambda domain: {
-            "available": True,
-            "status_code": 200,
-            "final_url": "https://example.com",
-        },
+        scanner, 'check_web',
+        lambda domain: (
+            {'available': True, 'status_code': 200, 'final_url': 'https://example.com'},
+            {'available': True, 'status_code': 200, 'url': 'https://example.com',
+             'headers': {'Example-Internal': 'hidden'}, 'assessment': {},
+             'response_headers': {'Example-Internal': 'hidden'}},
+        ),
     )
     monkeypatch.setattr(
         scanner,
@@ -163,20 +147,6 @@ def mock_scan_checks(monkeypatch):
             "not_after": None,
             "expired": False,
             "days_until_expiration": 90,
-        },
-    )
-    monkeypatch.setattr(
-        scanner,
-        "check_security_headers",
-        lambda domain: {
-            "available": True,
-            "status_code": 200,
-            "url": "https://example.com",
-            "headers": {"Example-Internal": "hidden"},
-            "assessment": {},
-            "response_headers": {
-                "Example-Internal": "hidden"
-            },
         },
     )
 
@@ -328,6 +298,19 @@ def test_history_only_returns_current_users_scans(
     assert body[0]["domain"] == "own.example.com"
 
 
+def test_scan_extracts_hostname_from_url(client, monkeypatch):
+    mock_scan_checks(monkeypatch)
+    response = client.post("/api/scan", json={"domain": " https://EXAMPLE.com/path?query=1#about "})
+    assert response.status_code == 200
+    assert response.json()["domain"] == "example.com"
+    assert client.get("/api/scans").json()[0]["domain"] == "example.com"
+
+
+@pytest.mark.parametrize("url", ["http://user@example.com", "https://example.com:8080/", "https:///path"])
+def test_scan_rejects_ambiguous_urls(client, url):
+    assert client.post("/api/scan", json={"domain": url}).status_code == 422
+
+
 def test_scan_rejects_missing_domain(client):
     response = client.post("/api/scan", json={})
 
@@ -391,15 +374,8 @@ def test_scan_rate_limit_returns_429_and_stops_checks(
 
     mock_scan_checks(monkeypatch)
 
-    check_dns_mock = Mock(
-        side_effect=lambda domain: {
-            "a": ["192.0.2.1"],
-            "aaaa": [],
-            "mx": [],
-            "txt": [],
-        }
-    )
-    monkeypatch.setattr(scanner, "check_dns", check_dns_mock)
+    dns_lookup = Mock(return_value=[])
+    monkeypatch.setattr(scanner, 'get_dns_records', dns_lookup)
 
     limiter.reset()
 
@@ -418,6 +394,7 @@ def test_scan_rate_limit_returns_429_and_stops_checks(
         )
         assert responses[5].status_code == 429
 
-        assert check_dns_mock.call_count == 5
+        assert dns_lookup.call_count == 25
+        assert sum(call.args == ("example.com", "TXT") for call in dns_lookup.call_args_list) == 5
     finally:
         limiter.reset()

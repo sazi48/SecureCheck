@@ -17,6 +17,7 @@ const demo = import.meta.env.MODE === "portfolio";
 type Language = "ru" | "en";
 
 type Finding = {
+  deduction?: number;
   check: string;
   message: string;
   severity: string;
@@ -43,17 +44,17 @@ type ScanResult = {
   id?: number;
   domain?: string;
   dns?: {
-    a?: string[];
-    aaaa?: string[];
-    mx?: string[];
-    txt?: string[];
+    a?: string[] | null;
+    aaaa?: string[] | null;
+    mx?: string[] | null;
+    txt?: string[] | null;
   };
   spf?: {
-    found?: boolean;
+    found?: boolean | null;
     record?: string | null;
   };
   dmarc?: {
-    found?: boolean;
+    found?: boolean | null;
     record?: string | null;
   };
   https?: {
@@ -86,7 +87,7 @@ const translations = {
     titleEnd: "Под вашим контролем.",
     subtitle:
       "Проверяйте домены, находите слабые места и получайте понятные рекомендации по улучшению безопасности.",
-    placeholder: "Введите домен, например example.com",
+    placeholder: "Домен или ссылка на сайт",
     scan: "Проверить домен",
     scanning: "Проверяем...",
     privacy: "Проверка публичных технических параметров домена",
@@ -106,7 +107,7 @@ const translations = {
     recommendations: "Рекомендации",
     empty: "Введите домен, чтобы начать проверку.",
     error:
-      "Не удалось выполнить проверку. Убедитесь, что FastAPI запущен и домен корректен.",
+      "Проверка прервалась. Проверьте подключение к интернету и повторите попытку.",
     footer: "SecureCheck — видимость рисков. Контроль безопасности.",
     featuresTitle: "Важные проверки. В одном месте.",
     feature1: "Проверка DNS",
@@ -163,7 +164,7 @@ const translations = {
     titleEnd: "Under your control.",
     subtitle:
       "Check domains, discover potential weaknesses, and get clear recommendations to improve security.",
-    placeholder: "Enter a domain, e.g. example.com",
+    placeholder: "Domain or website URL",
     scan: "Scan domain",
     scanning: "Scanning...",
     privacy: "Checks publicly available technical domain settings",
@@ -183,7 +184,7 @@ const translations = {
     recommendations: "Recommendations",
     empty: "Enter a domain to start a scan.",
     error:
-      "Scan failed. Make sure FastAPI is running and the domain is valid.",
+      "The scan was interrupted. Check your internet connection and try again.",
     footer: "SecureCheck — visibility into risk. Control over security.",
     featuresTitle: "Essential checks. One place.",
     feature1: "DNS checks",
@@ -280,6 +281,7 @@ function App() {
       return;
     }
 
+    if (loading) return;
     const normalizedDomain = domain.trim();
     if (!normalizedDomain) return;
 
@@ -300,10 +302,18 @@ function App() {
 
       if (response.status === 401) setIsLoggedIn(false);
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        const messages: Record<number, string> = {
+          400: language === "ru" ? "Укажите домен или ссылку без порта и логина." : "Enter a domain or URL without a port or login.",
+          401: language === "ru" ? "Войдите в аккаунт для проверки." : "Sign in to scan a domain.",
+          429: language === "ru" ? "Слишком много проверок. Повторите через минуту." : "Too many scans. Try again in a minute.",
+          504: language === "ru" ? "Сайт не ответил вовремя. Повторите проверку позже." : "The scan timed out. Try again later.",
+        };
+        setError(response.status === 422 ? messages[400] : messages[response.status] ?? t.error);
+        return;
       }
 
       const data: ScanResult = await response.json();
+      if (data.domain) setDomain(data.domain);
       setResult(data);
       if (standalone) {
         requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView());
@@ -360,6 +370,10 @@ function App() {
       (records) => Array.isArray(records) && records.length > 0,
     );
 
+  const dnsUnavailable = [dns?.a, dns?.aaaa, dns?.mx, dns?.txt].includes(null);
+  const dnsFailure = language === 'ru'
+    ? 'DNS-сервер не ответил. Повторите проверку позже.'
+    : 'DNS lookup failed. Try again later.';
   const checks = [
     {
       key: "dns",
@@ -367,22 +381,22 @@ function App() {
       status: hasDnsData ? t.available : t.noData,
       good: hasDnsData,
       value: hasDnsData
-        ? language === "ru"
+        ? dnsUnavailable ? (language === "ru" ? "Получена часть DNS-записей" : "Partial DNS results") : language === "ru"
           ? "DNS-записи получены"
           : "DNS records retrieved"
-        : t.noRecords,
+        : dnsUnavailable ? dnsFailure : t.noRecords,
       details: hasDnsData ? (
         <div className="friendly-details">
-          <p><strong>{t.ip}:</strong> {dns?.a?.length ? dns.a.join(", ") : "—"}</p>
-          <p><strong>{t.ipv6}:</strong> {dns?.aaaa?.length ? dns.aaaa.join(", ") : "—"}</p>
+          <p><strong>{t.ip}:</strong> {dns?.a === null ? t.noData : dns?.a?.length ? dns.a.join(", ") : "—"}</p>
+          <p><strong>{t.ipv6}:</strong> {dns?.aaaa === null ? t.noData : dns?.aaaa?.length ? dns.aaaa.join(", ") : "—"}</p>
           <p><strong>{t.mx}:</strong></p>
           {dns?.mx?.length ? (
             <ul>{dns.mx.map((item) => <li key={item}>{item}</li>)}</ul>
-          ) : <p>{t.noRecords}</p>}
+          ) : <p>{dns?.mx === null ? t.noData : t.noRecords}</p>}
           <p><strong>{t.txt}:</strong></p>
           {dns?.txt?.length ? (
             <ul>{dns.txt.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>
-          ) : <p>{t.noRecords}</p>}
+          ) : <p>{dns?.txt === null ? t.noData : t.noRecords}</p>}
         </div>
       ) : null,
     },
@@ -396,8 +410,8 @@ function App() {
         spf?.found === true
           ? spf.record || t.found
           : spf?.found === false
-            ? t.notFound
-            : t.noData,
+            ? (language === "ru" ? "В TXT-записях домена нет политики SPF." : "No SPF policy in the domain TXT records.")
+            : dnsFailure,
       details: spf?.record ? (
         <div className="friendly-details">
           <p><strong>SPF:</strong></p>
@@ -415,7 +429,9 @@ function App() {
             ? t.notFound
             : t.noData,
       good: dmarc?.found === true,
-      value: dmarc?.found === true ? t.found : dmarc?.found === false ? t.notFound : t.noData,
+      value: dmarc?.found === true ? dmarc.record : dmarc?.found === false
+        ? (language === 'ru' ? 'На поддомене _dmarc нет политики DMARC.' : 'No DMARC policy at _dmarc.')
+        : dnsFailure,
       details: dmarc?.record ? (
         <div className="friendly-details">
           <p><strong>{t.policy}:</strong> {dmarc.record.match(/(?:^|;\s*)p=([^;]+)/i)?.[1] ?? t.noData}</p>
@@ -492,7 +508,12 @@ function App() {
         path="*"
         element={
           <div className={standalone ? "app-shell desktop-app" : "app-shell"}>
-            <header className="topbar">
+            <header className="topbar"
+              onMouseDown={event => {
+                if (standalone && event.button === 0 && !(event.target as Element).closest("a, button")) {
+                  windowHost?.postMessage(event.detail === 2 ? "toggle-fullscreen" : "drag");
+                }
+              }}>
               <Link className="brand" to="/" aria-label="SecureCheck home">
                 <span className="brand-mark">
                   <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -510,10 +531,6 @@ function App() {
               </nav>}
 
               <div className="topbar-actions">
-                {standalone && fullscreen && <button className="exit-fullscreen" type="button"
-                  onClick={() => windowHost?.postMessage("toggle-fullscreen")}>
-                  {language === "ru" ? "В окно" : "Windowed"} · Esc
-                </button>}
                 <div className="language-picker">
                   <button
                     type="button"
@@ -627,6 +644,15 @@ function App() {
                     )}
                   </div>}
 
+                  {standalone && <div className="window-controls">
+                    <button type="button" aria-label={language === "ru" ? "Свернуть" : "Minimize"}
+                      onClick={() => windowHost?.postMessage("minimize")}><span className="minimize-icon" /></button>
+                    <button type="button" className={fullscreen ? "window-toggle exit-fullscreen" : "window-toggle"}
+                      aria-label={fullscreen ? (language === "ru" ? "В окно" : "Restore") : (language === "ru" ? "На весь экран" : "Full screen")}
+                      onClick={() => windowHost?.postMessage("toggle-fullscreen")}><span className="toggle-icon" /></button>
+                    <button type="button" className="window-close" aria-label={language === "ru" ? "Закрыть" : "Close"}
+                      onClick={() => windowHost?.postMessage("close")}><span className="close-icon" /></button>
+                  </div>}
                   {!standalone && <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck/releases/latest" : "#scanner"}>
                     {demo ? (language === 'ru' ? 'Скачать' : 'Download') : t.scan} <span aria-hidden="true">↗</span>
                   </a>}
@@ -644,7 +670,7 @@ function App() {
                     ? (language === "ru" ? "Портфолио Кирилла · React, FastAPI и PostgreSQL. Отчёт на вымышленных данных." : "Kirill’s portfolio · React, FastAPI and PostgreSQL. Sample report with fictional data.")
                     : t.subtitle}</p>
 
-                  <form className="scan-form" onSubmit={handleScan}>
+                  <form className="scan-form" onSubmit={handleScan} aria-busy={loading}>
                     <div className="input-wrap">
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="11" cy="11" r="7" />
@@ -653,6 +679,8 @@ function App() {
                       <input
                         value={domain}
                         readOnly={demo}
+                        disabled={loading}
+                        maxLength={2048}
                         onChange={(event) => setDomain(event.target.value)}
                         placeholder={t.placeholder}
                         aria-label={t.placeholder}
@@ -734,6 +762,17 @@ function App() {
                         />
                       </div>
                       <div className="score-grade">{t.grade}: {gradeLabel}</div>
+                      {typeof score === "number" && findings.some(item => item.deduction) && (
+                        <ul className="score-breakdown">
+                          {findings.filter(item => item.deduction).map(item => (
+                            <li key={item.check}>
+                              <span>{result.security_headers?.assessment?.[item.check]?.name ??
+                                (item.check === "https" ? "HTTPS" : t.tls)}</span>
+                              <strong>−{item.deduction}</strong>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       {result.security_score?.disclaimer && (
                         <p className="score-disclaimer">
                           {typeof score === "number" ? t.disclaimer : language === "ru"

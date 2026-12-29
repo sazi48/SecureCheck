@@ -1,11 +1,15 @@
 import http.client
-import socket
 import ssl
 from app.services.domain import resolve_public_ips
+from app.services.security_headers_checker import assess_response
 from app.services.web_connection import _PinnedHTTPSConnection
 
 
-def check_https(domain: str) -> dict:
+def check_web(domain: str) -> tuple[dict, dict]:
+    missing_headers = {
+        'available': False, 'status_code': None, 'url': None,
+        'headers': {}, 'response_headers': {}, 'assessment': {},
+    }
     unavailable = {
         "available": None,
         "status_code": None,
@@ -15,7 +19,7 @@ def check_https(domain: str) -> dict:
     try:
         resolved_ips = resolve_public_ips(domain)
     except (OSError, ValueError, TypeError):
-        return unavailable
+        return unavailable, missing_headers
 
     refused = 0
     for resolved_ip in resolved_ips:
@@ -38,11 +42,13 @@ def check_https(domain: str) -> dict:
 
             response = connection.getresponse()
 
-            return {
+            https = {
                 "available": True,
                 "status_code": response.status,
                 "final_url": f"https://{domain}/",
             }
+            headers = assess_response(response.status, https["final_url"], response.headers)
+            return https, headers
 
         except ConnectionRefusedError:
             refused += 1
@@ -59,4 +65,8 @@ def check_https(domain: str) -> dict:
 
     if refused == len(resolved_ips):
         unavailable["available"] = False
-    return unavailable
+    return unavailable, missing_headers
+
+
+def check_https(domain: str) -> dict:
+    return check_web(domain)[0]

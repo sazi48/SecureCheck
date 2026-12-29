@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services import https_checker, security_headers_checker, tls_checker
+from app.services import https_checker, tls_checker
 from app.services.domain import resolve_public_ips
 
 
@@ -23,7 +23,7 @@ def test_mixed_dns_rejected_before_connection(blocked):
     records = [address("93.184.216.34"), address(blocked)]
     with patch("socket.getaddrinfo", return_value=records), patch("socket.create_connection") as connect:
         assert not https_checker.check_https("example.com")["available"]
-        assert not security_headers_checker.check_security_headers("example.com")["available"]
+        assert not https_checker.check_web("example.com")[1]["available"]
         assert tls_checker.check_tls("example.com")["valid"] is None
         connect.assert_not_called()
 
@@ -53,11 +53,13 @@ def test_https_pins_address_and_does_not_follow_redirect():
 
 def test_headers_exclude_cookies():
     with patch("socket.getaddrinfo", return_value=[address("93.184.216.34")]), \
-         patch.object(security_headers_checker, "_PinnedHTTPSConnection") as connection:
+         patch.object(https_checker, "_PinnedHTTPSConnection") as connection:
         response = connection.return_value.getresponse.return_value
         response.status = 200
         response.headers = {"x-frame-options": "DENY", "set-cookie": "private"}
-        result = security_headers_checker.check_security_headers("example.com")
+        https, result = https_checker.check_web("example.com")
+        assert https["status_code"] == result["status_code"]
+        connection.return_value.request.assert_called_once()
         assert result["headers"]["x_frame_options"] == "DENY"
         assert "private" not in str(result)
         connection.return_value.close.assert_called_once()

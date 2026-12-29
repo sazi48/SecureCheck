@@ -14,6 +14,20 @@ def test_no_data_returns_unknown_score():
     assert result["grade"] == "unknown"
 
 
+def test_deductions_explain_score():
+    result = calculate_security_score({
+        "https": {"available": True},
+        "tls": {"valid": True, "expired": False, "days_until_expiration": 10},
+        "security_headers": {"available": True, "assessment": {
+            "strict_transport_security": {"present": False},
+            "referrer_policy": {"present": False},
+        }},
+        "spf": {"found": False},
+    })
+    assert result["score"] == 88
+    assert sum(item.get("deduction", 0) for item in result["findings"]) == 12
+
+
 def test_dns_alone_does_not_produce_score():
     result = calculate_security_score({
         "dns": {"a": ["192.0.2.1"]},

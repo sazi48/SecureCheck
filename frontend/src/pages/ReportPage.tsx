@@ -31,17 +31,17 @@ type ScanReport = {
     created_at: string;
     result: {
         dns?: {
-            a?: string[];
-            aaaa?: string[];
-            mx?: string[];
-            txt?: string[];
+            a?: string[] | null;
+            aaaa?: string[] | null;
+            mx?: string[] | null;
+            txt?: string[] | null;
         };
         spf?: {
-            found?: boolean;
+            found?: boolean | null;
             record?: string | null;
         };
         dmarc?: {
-            found?: boolean;
+            found?: boolean | null;
             record?: string | null;
         };
         https?: {
@@ -219,7 +219,9 @@ export default function ReportPage() {
         ? Object.values(result.security_headers.assessment)
         : [];
 
-    const dnsDescription = result?.dns
+    const dnsDescription = result?.dns && Object.values(result.dns).some(value => value === null)
+        ? 'Часть DNS-запросов завершилась без ответа.'
+        : result?.dns
         ? `A: ${
               result.dns.a?.length
                   ? result.dns.a.join(", ")

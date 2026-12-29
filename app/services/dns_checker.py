@@ -1,7 +1,7 @@
 import dns.resolver
 
 
-def get_dns_records(domain: str, record_type: str) -> list[str]:
+def get_dns_records(domain: str, record_type: str) -> list[str] | None:
     try:
         answers = dns.resolver.resolve(
             domain,
@@ -20,53 +20,24 @@ def get_dns_records(domain: str, record_type: str) -> list[str]:
     except (
         dns.resolver.NoAnswer,
         dns.resolver.NXDOMAIN,
-        dns.resolver.NoNameservers,
-        dns.resolver.Timeout,
     ):
         return []
+    except (dns.resolver.NoNameservers, dns.resolver.Timeout, OSError):
+        return None
 
 
-def check_dns(domain: str) -> dict:
-    return {
-        "a": get_dns_records(domain, "A"),
-        "aaaa": get_dns_records(domain, "AAAA"),
-        "mx": get_dns_records(domain, "MX"),
-        "txt": get_dns_records(domain, "TXT"),
-    }
+def find_policy(records: list[str] | None, prefix: str) -> dict:
+    if records is None:
+        return {'found': None, 'record': None}
+    for record in records:
+        if record.split(';', 1)[0].split(' ', 1)[0].lower() == prefix:
+            return {'found': True, 'record': record}
+    return {'found': False, 'record': None}
 
 
 def check_spf(domain: str) -> dict:
-    txt_records = get_dns_records(domain, "TXT")
-
-    for record in txt_records:
-        if record.startswith("v=spf1"):
-            return {
-                "found": True,
-                "record": record,
-            }
-
-    return {
-        "found": False,
-        "record": None,
-    }
+    return find_policy(get_dns_records(domain, 'TXT'), 'v=spf1')
 
 
 def check_dmarc(domain: str) -> dict:
-    records = get_dns_records(f"_dmarc.{domain}", "TXT")
-
-    for record in records:
-        if record.startswith("v=DMARC1"):
-            return {
-                "found": True,
-                "record": record,
-            }
-
-    return {
-        "found": False,
-        "record": None,
-    }
-
-
-if __name__ == "__main__":
-    result = check_dns("example.com")
-    print(result)
+    return find_policy(get_dns_records(f'_dmarc.{domain}', 'TXT'), 'v=dmarc1')

@@ -5,21 +5,15 @@ from threading import BoundedSemaphore
 from fastapi import HTTPException
 from app.models.scan import ScanRequest
 from app.services.domain import is_valid_domain
-from app.services.dns_checker import (
-    check_dns,
-    check_spf,
-    check_dmarc,
-)
-from app.services.https_checker import check_https
+from app.services.dns_checker import get_dns_records, find_policy
+from app.services.https_checker import check_web
 from app.services.tls_checker import check_tls
-from app.services.security_headers_checker import (
-    check_security_headers,
-)
 from app.services.security_score import calculate_security_score
 
 
 workers = ThreadPoolExecutor(max_workers=3)
 slots = BoundedSemaphore(3)
+network = ThreadPoolExecutor(max_workers=21)
 
 
 def validate_scan_target(domain: str) -> None:
@@ -44,14 +38,19 @@ def validate_scan_target(domain: str) -> None:
 def perform_checks(scan_request: ScanRequest):
     validate_scan_target(scan_request.domain)
     try:
-        dns_result = check_dns(scan_request.domain)
-        spf_result = check_spf(scan_request.domain)
-        dmarc_result = check_dmarc(scan_request.domain)
-        https_result = check_https(scan_request.domain)
-        tls_result = check_tls(scan_request.domain)
-        security_headers_result = check_security_headers(
-            scan_request.domain
-        )
+        domain = scan_request.domain
+        records = {
+            kind: network.submit(get_dns_records, domain, kind)
+            for kind in ('A', 'AAAA', 'MX', 'TXT')
+        }
+        dmarc = network.submit(get_dns_records, f'_dmarc.{domain}', 'TXT')
+        web = network.submit(check_web, domain)
+        tls = network.submit(check_tls, domain)
+        dns_result = {kind.lower(): job.result() for kind, job in records.items()}
+        spf_result = find_policy(dns_result['txt'], 'v=spf1')
+        dmarc_result = find_policy(dmarc.result(), 'v=dmarc1')
+        https_result, security_headers_result = web.result()
+        tls_result = tls.result()
 
         result = {
             "domain": scan_request.domain,

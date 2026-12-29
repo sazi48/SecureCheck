@@ -16,8 +16,8 @@ SecureCheck checks your domain configuration and explains what to improve. The W
 
 1. Download `SecureCheck.exe` from Releases. No extraction is needed.
 2. Run `SecureCheck.exe`. The app uses Microsoft Edge WebView2 Runtime, included with Windows 11.
-3. Enter a domain such as `example.com` without a scheme or path. Select **Scan domain**.
-4. Maximize the window or press F11 for full screen. Press Esc or choose **Windowed** to restore the window. Close it to stop the scanner.
+3. Enter `example.com` or paste a link such as `https://example.com/about`. Select **Scan domain**. The app checks the hostname and ignores the path, query and fragment.
+4. Use the maximize button or F11 for full screen. Press Esc or click the restore button to return to windowed mode. Close the window to stop the scanner.
 
 The executable includes Python and extracts its files to a temporary directory on launch. No account or database is required. Refreshing the page clears the report. Scans require internet access, DNS and TCP port 443. Only check domains you own or have permission to assess.
 
@@ -46,7 +46,7 @@ Grades are excellent at 90–100, good at 75–89, fair at 50–74 and poor belo
 
 ### Limits and troubleshooting
 
-The app checks public domain settings from your network. It does not inspect application code, passwords or private pages. A high score cannot guarantee security. DNS timeouts can look like missing records. Retry before changing settings. Use a domain name without a path or port. Private addresses and IP literals are rejected. The scan has a 30-second response timeout.
+The app checks public domain settings from your network. It does not inspect application code, passwords or private pages. A high score cannot guarantee security. A failed DNS lookup shows “No data”. “Not found” means the DNS response contained no matching policy. URLs with credentials or custom ports are rejected. Private addresses and IP literals are rejected. The scan has a 30-second response timeout.
 
 Windows SmartScreen may flag an unsigned download. The checksum verifies file integrity but cannot establish publisher identity.
 
@@ -68,8 +68,8 @@ SecureCheck проверяет настройки вашего домена и �
 
 1. Скачайте `SecureCheck.exe` из раздела Releases. Распаковывать архив не нужно.
 2. Запустите `SecureCheck.exe`. Приложению нужен Microsoft Edge WebView2 Runtime, который входит в Windows 11.
-3. Введите домен своего сайта без протокола и пути, например `example.com`. Нажмите «Проверить домен».
-4. Нажмите кнопку разворачивания окна или F11 для перехода на весь экран. Чтобы вернуться, нажмите Esc или «В окно». Закройте окно, чтобы остановить сканер.
+3. Введите домен `example.com` или вставьте ссылку `https://example.com/about`. Нажмите «Проверить домен». Сканер использует имя сайта и отбрасывает путь, параметры и фрагмент ссылки.
+4. Нажмите кнопку разворачивания окна или F11 для перехода на весь экран. Чтобы вернуться, нажмите Esc или кнопку восстановления окна. Закройте окно, чтобы остановить сканер.
 
 При запуске приложение распаковывает Python и библиотеки во временную папку. Учётная запись и база данных для этой версии не нужны. Отчёт доступен до обновления страницы. Для проверки нужны интернет и доступ к DNS и TCP 443. Проверяйте только свои домены или цели, на которые у вас есть разрешение.
 
@@ -98,7 +98,7 @@ SecureCheck проверяет настройки вашего домена и �
 
 ### Ограничения и ошибки
 
-Сканер проверяет публичные настройки из вашей сети. Он не анализирует исходный код, пароли и закрытые страницы. Высокий балл не гарантирует безопасность сайта. При таймауте DNS запись может выглядеть отсутствующей. Повторите проверку перед изменением настроек. Указывайте домен без пути и порта. IP-адреса и внутренние сетевые адреса отклоняются. Время ожидания результата ограничено 30 секундами.
+Сканер проверяет публичные настройки из вашей сети. Он не анализирует исходный код, пароли и закрытые страницы. Высокий балл не гарантирует безопасность сайта. При сбое DNS появится статус «Нет данных». Статус «Не найдена» означает, что в ответе DNS нет соответствующей политики. Ссылки с логином, паролем или указанным портом отклоняются. IP-адреса и внутренние сетевые адреса отклоняются. Время ожидания результата ограничено 30 секундами.
 
 Windows SmartScreen может предупредить о файле без цифровой подписи. Контрольная сумма позволяет проверить целостность файла. Для подтверждения издателя нужна цифровая подпись.
 

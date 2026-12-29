@@ -77,7 +77,8 @@ def package(archive):
         archive.write(BASE / name, "runtime/" + name)
     for directory in ("Lib", "DLLs"):
         for item in (BASE / directory).iterdir():
-            if item.name == "site-packages":
+            if item.name in {"site-packages", "ensurepip", "idlelib", "lib2to3", "tkinter",
+                             "turtledemo", "venv", "pydoc_data", "distutils", "unittest"}:
                 continue
             target = Path("runtime") / directory / item.name
             if item.is_dir():

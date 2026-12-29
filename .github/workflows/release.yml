@@ -25,7 +25,18 @@ jobs:
           $app = Start-Process $exe -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
           if (!$app.WaitForExit(45000) -or $app.ExitCode -ne 0) { throw 'WebView2 startup failed' }
           (Get-FileHash $exe).Hash + '  SecureCheck.exe' | Set-Content .local/SHA256SUMS.txt
-          gh release create $env:GITHUB_REF_NAME $exe .local/SHA256SUMS.txt --generate-notes --verify-tag
+          gh release create $env:GITHUB_REF_NAME $exe .local/SHA256SUMS.txt --title "SecureCheck $env:GITHUB_REF_NAME" --notes-file docs/RELEASE.md --verify-tag
           if ($LASTEXITCODE) { exit 1 }
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Retire v1.0.0 after verifying the replacement
+        if: github.repository == 'sazi48/SecureCheck' && github.ref == 'refs/tags/v1.1.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh release view v1.1.0 --json assets,isDraft,isPrerelease | ConvertFrom-Json
+          if ($LASTEXITCODE -or $release.isDraft -or $release.isPrerelease) { throw 'Release unavailable' }
+          $asset = $release.assets | Where-Object name -eq 'SecureCheck.exe'
+          if (!$asset -or $asset.size -ne (Get-Item .local/SecureCheck.exe).Length) { throw 'Invalid executable' }
+          gh release delete v1.0.0 --yes
+          if ($LASTEXITCODE) { exit 1 }

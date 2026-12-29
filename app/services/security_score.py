@@ -8,7 +8,6 @@ def calculate_security_score(result: dict) -> dict:
     tls = result.get("tls", {})
     security_headers = result.get("security_headers", {})
 
-    score = 100
     findings = []
 
     # HTTPS
@@ -20,8 +19,8 @@ def calculate_security_score(result: dict) -> dict:
             "recommendation": "Проверьте соединение и повторите сканирование.",
         })
     elif https.get("available") is False:
-        score -= 25
         findings.append({
+            "deduction": 25,
             "severity": "high",
             "check": "https",
             "message": "HTTPS недоступен.",
@@ -36,8 +35,8 @@ def calculate_security_score(result: dict) -> dict:
     days_left = tls.get("days_until_expiration")
 
     if tls_valid is False:
-        score -= 25
         findings.append({
+            "deduction": 25,
             "severity": "high",
             "check": "tls",
             "message": "Проверка обнаружила проблему с TLS-сертификатом.",
@@ -63,8 +62,8 @@ def calculate_security_score(result: dict) -> dict:
         })
 
     elif tls_expired is True:
-        score -= 25
         findings.append({
+            "deduction": 25,
             "severity": "high",
             "check": "tls",
             "message": "Срок действия TLS-сертификата истёк.",
@@ -73,8 +72,8 @@ def calculate_security_score(result: dict) -> dict:
 
     elif tls_expired is False and days_left is not None:
         if days_left <= 7:
-            score -= 15
             findings.append({
+                "deduction": 15,
                 "severity": "high",
                 "check": "tls_expiration",
                 "message": "Срок действия TLS-сертификата скоро истекает.",
@@ -82,8 +81,8 @@ def calculate_security_score(result: dict) -> dict:
             })
 
         elif days_left <= 30:
-            score -= 5
             findings.append({
+                "deduction": 5,
                 "severity": "medium",
                 "check": "tls_expiration",
                 "message": "До истечения TLS-сертификата осталось не более 30 дней.",
@@ -136,8 +135,8 @@ def calculate_security_score(result: dict) -> dict:
             check = assessment.get(header)
 
             if check is not None and not check.get("present", False):
-                score -= weight
                 findings.append({
+                    "deduction": weight,
                     "severity": "low",
                     "check": header,
                     "message": (
@@ -184,7 +183,7 @@ def calculate_security_score(result: dict) -> dict:
             "disclaimer": "Для оценки недостаточно данных о HTTPS, TLS или HTTP-заголовках.",
         }
 
-    score = max(0, min(100, score))
+    score = max(0, 100 - sum(item.get("deduction", 0) for item in findings))
 
     if score >= 90:
         grade = "excellent"

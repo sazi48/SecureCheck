@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -15,6 +16,12 @@ internal sealed class ScannerWindow : Form
     private readonly bool checkExample;
     private bool fullscreen;
     private Rectangle windowBounds;
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr handle, int message, IntPtr command, IntPtr position);
 
     [STAThread]
     static void Main(string[] args)
@@ -33,8 +40,10 @@ internal sealed class ScannerWindow : Form
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         WindowState = FormWindowState.Normal;
+        FormBorderStyle = FormBorderStyle.None;
+        Padding = new Padding(5);
         Size = new Size(1240, 800);
-        MinimumSize = new Size(390, 600);
+        MinimumSize = new Size(390, 360);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(11, 16, 24);
         Controls.Add(view);
@@ -61,6 +70,14 @@ internal sealed class ScannerWindow : Form
             return;
         }
         base.WndProc(ref message);
+        if (message.Msg == 0x0084 && !fullscreen && message.Result.ToInt64() == 1) {
+            var point = PointToClient(Cursor.Position);
+            int horizontal = point.X < Padding.Left ? -1 : point.X >= Width - Padding.Right ? 1 : 0;
+            int vertical = point.Y < Padding.Top ? -1 : point.Y >= Height - Padding.Bottom ? 1 : 0;
+            if (horizontal != 0 || vertical != 0)
+                message.Result = new IntPtr(vertical < 0 ? 13 + horizontal :
+                    vertical > 0 ? 16 + horizontal : horizontal < 0 ? 10 : 11);
+        }
     }
 
     private void ToggleFullscreen()
@@ -68,10 +85,10 @@ internal sealed class ScannerWindow : Form
         if (!fullscreen) {
             windowBounds = Bounds;
             var screen = Screen.FromHandle(Handle);
-            FormBorderStyle = FormBorderStyle.None;
+            Padding = Padding.Empty;
             Bounds = screen.Bounds;
         } else {
-            FormBorderStyle = FormBorderStyle.Sizable;
+            Padding = new Padding(5);
             Bounds = windowBounds;
         }
         fullscreen = !fullscreen;
@@ -109,8 +126,18 @@ internal sealed class ScannerWindow : Form
             await view.EnsureCoreWebView2Async(environment);
             var browser = view.CoreWebView2;
             browser.WebMessageReceived += (s, e) => {
-                if (e.Source.Split('#')[0] == url && e.TryGetWebMessageAsString() == "toggle-fullscreen")
-                    ToggleFullscreen();
+                if (e.Source.Split('#')[0] != url) return;
+                switch (e.TryGetWebMessageAsString()) {
+                    case "toggle-fullscreen": ToggleFullscreen(); break;
+                    case "minimize": WindowState = FormWindowState.Minimized; break;
+                    case "close": BeginInvoke(new Action(Close)); break;
+                    case "drag":
+                        if (!fullscreen) {
+                            ReleaseCapture();
+                            SendMessage(Handle, 0x00A1, new IntPtr(2), IntPtr.Zero);
+                        }
+                        break;
+                }
             };
             browser.Settings.AreDevToolsEnabled = false;
             browser.Settings.AreDefaultContextMenusEnabled = false;
@@ -149,12 +176,12 @@ internal sealed class ScannerWindow : Form
     {
         var initial = Bounds;
         var screen = Screen.FromHandle(Handle).Bounds;
-        var command = Message.Create(Handle, 0x0112, new IntPtr(0xF030), IntPtr.Zero);
-        WndProc(ref command);
+        await view.ExecuteScriptAsync("document.querySelector('.window-toggle').click()");
+        for (int i = 0; i < 30 && !fullscreen; i++) await Task.Delay(50);
         if (!fullscreen || Bounds != screen) return false;
         for (int i = 0; i < 30; i++) {
-            if (await view.ExecuteScriptAsync("!!document.querySelector('.exit-fullscreen')") == "true") {
-                await view.ExecuteScriptAsync("document.querySelector('.exit-fullscreen').click()");
+            if (await view.ExecuteScriptAsync("document.querySelectorAll('.window-controls button').length === 3 && !!document.querySelector('.exit-fullscreen')") == "true") {
+                await view.ExecuteScriptAsync("document.querySelector('.window-toggle').click()");
                 for (int j = 0; j < 30 && fullscreen; j++) await Task.Delay(50);
                 return !fullscreen && Bounds == initial;
             }
