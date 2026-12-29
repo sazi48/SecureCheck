@@ -4,47 +4,22 @@ def calculate_security_score(result: dict) -> dict:
     This is a heuristic assessment, not a security certification.
     """
 
-    dns = result.get("dns", {})
     https = result.get("https", {})
     tls = result.get("tls", {})
     security_headers = result.get("security_headers", {})
-
-    # Проверяем, получил ли сканер хоть какие-то подтверждённые данные.
-    has_dns_records = any(
-        dns.get(record_type, [])
-        for record_type in ("a", "aaaa", "mx", "txt")
-    )
-
-    has_web_data = (
-        https.get("available", False)
-        or tls.get("valid") is not None
-        or security_headers.get("available", False)
-    )
-
-    if not has_dns_records and not has_web_data:
-        return {
-            "score": None,
-            "grade": "unknown",
-            "findings": [
-                {
-                    "severity": "info",
-                    "check": "scan",
-                    "message": "Не удалось получить достаточно данных для оценки домена.",
-                    "recommendation": (
-                        "Проверьте написание домена и повторите сканирование позже."
-                    ),
-                }
-            ],
-            "disclaimer": (
-                "Оценка не рассчитана: недостаточно данных для проверки."
-            ),
-        }
 
     score = 100
     findings = []
 
     # HTTPS
-    if https.get("available") is False:
+    if https.get("available") is None:
+        findings.append({
+            "severity": "info",
+            "check": "https",
+            "message": "Сканер не смог подтвердить доступность HTTPS.",
+            "recommendation": "Проверьте соединение и повторите сканирование.",
+        })
+    elif https.get("available") is False:
         score -= 25
         findings.append({
             "severity": "high",
@@ -76,7 +51,11 @@ def calculate_security_score(result: dict) -> dict:
         findings.append({
             "severity": "info",
             "check": "tls",
-            "message": "Не удалось подтвердить действительность TLS-сертификата.",
+            "message": (
+                "Сканер не смог подтвердить издателя сертификата."
+                if tls.get("error") == "untrusted_issuer"
+                else "Не удалось подтвердить действительность TLS-сертификата."
+            ),
             "recommendation": (
                 "Повторите проверку позже. Убедитесь, что домен "
                 "доступен по TCP-порту 443."
@@ -192,6 +171,18 @@ def calculate_security_score(result: dict) -> dict:
                         "Проверьте настройки HTTP-заголовков безопасности.",
                     ),
                 })
+
+    if (
+        https.get("available") is None
+        or tls_valid is None
+        or (tls_valid and not security_headers.get("available"))
+    ):
+        return {
+            "score": None,
+            "grade": "unknown",
+            "findings": findings,
+            "disclaimer": "Для оценки недостаточно данных о HTTPS, TLS или HTTP-заголовках.",
+        }
 
     score = max(0, min(100, score))
 

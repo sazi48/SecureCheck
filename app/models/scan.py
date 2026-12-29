@@ -25,11 +25,12 @@ class DMARCResult(BaseModel):
     record: str | None
 
 class HTTPSResult(BaseModel):
-    available: bool
+    available: bool | None
     status_code: int | None
     final_url: str | None
 
 class TLSResult(BaseModel):
+    error: str | None = None
     valid: bool | None
     subject: object | None
     issuer: object | None

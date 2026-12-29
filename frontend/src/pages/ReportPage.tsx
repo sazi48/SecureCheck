@@ -45,12 +45,13 @@ type ScanReport = {
             record?: string | null;
         };
         https?: {
-            available?: boolean;
+            available?: boolean | null;
             final_url?: string | null;
             status_code?: number | null;
         };
         tls?: {
             valid?: boolean | null;
+            error?: string | null;
             expired?: boolean | null;
             issuer?: unknown;
             not_after?: string | null;
@@ -145,7 +146,7 @@ export default function ReportPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    
+
     useEffect(() => {
         const controller = new AbortController();
 
@@ -161,20 +162,13 @@ export default function ReportPage() {
                 setError("");
                 setReport(null);
 
-                
-                const token = localStorage.getItem("securecheck_access_token");
 
-                if (!token) {
-                    throw new Error("Для просмотра отчёта необходимо войти в аккаунт.");
-                }
+
 
                 const response = await fetch(
-                    `http://127.0.0.1:8000/api/scans/${id}`,
+                    `/api/scans/${id}`,
                     {
                         signal: controller.signal,
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
                     },
                 );
 
@@ -447,7 +441,9 @@ export default function ReportPage() {
                                         : result?.tls?.valid === false ||
                                             result?.tls?.expired === true
                                           ? "Сертификат недействителен или истёк."
-                                          : "Данные о TLS-сертификате недоступны."
+                                          : result?.tls?.error === "untrusted_issuer"
+                                            ? "Не удалось подтвердить издателя сертификата."
+                                            : "Данные о TLS-сертификате недоступны."
                                 }
                             />
                         </div>

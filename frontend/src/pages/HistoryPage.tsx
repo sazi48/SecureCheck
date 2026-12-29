@@ -15,7 +15,6 @@ type ScanRecord = {
     };
 };
 
-const API_URL = "http://127.0.0.1:8000";
 
 function formatDate(value: string): string {
     const date = new Date(value);
@@ -55,18 +54,11 @@ export default function HistoryPage() {
             setLoading(true);
             setError("");
 
-            
-            const token = localStorage.getItem("securecheck_access_token");
 
-            if (!token) {
-                throw new Error("Для просмотра истории необходимо войти в аккаунт.");
-            }
 
-            const response = await fetch(`${API_URL}/api/scans`, {
+
+            const response = await fetch(`/api/scans`, {
                 signal: controller.signal,
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
             });
 
 

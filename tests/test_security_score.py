@@ -14,6 +14,26 @@ def test_no_data_returns_unknown_score():
     assert result["grade"] == "unknown"
 
 
+def test_dns_alone_does_not_produce_score():
+    result = calculate_security_score({
+        "dns": {"a": ["192.0.2.1"]},
+        "https": {"available": None},
+        "tls": {"valid": None, "error": "untrusted_issuer"},
+    })
+    assert result["score"] is None
+    assert result["grade"] == "unknown"
+    assert any("издателя" in item["message"] for item in result["findings"])
+
+
+def test_unavailable_headers_prevent_perfect_score():
+    result = calculate_security_score({
+        "https": {"available": True},
+        "tls": {"valid": True},
+        "security_headers": {"available": False},
+    })
+    assert result["score"] is None
+
+
 def test_missing_email_records_do_not_reduce_score():
     result = calculate_security_score({
         "dns": {"a": ["192.0.2.1"], "aaaa": [], "mx": [], "txt": []},

@@ -1,5 +1,8 @@
 
 from copy import deepcopy
+import os
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from threading import BoundedSemaphore
 from ipaddress import ip_address
 from typing import Annotated
 
@@ -31,6 +34,8 @@ from app.services.security_score import calculate_security_score
 
 
 router = APIRouter()
+workers = ThreadPoolExecutor(max_workers=3)
+slots = BoundedSemaphore(3)
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
@@ -66,16 +71,7 @@ def validate_scan_target(domain: str) -> None:
     )
 
 
-@router.post("/api/scan", response_model=ScanResponse)
-@limiter.limit("5/minute")
-def scan_domain(
-    request: Request,
-    scan_request: ScanRequest,
-    current_user: CurrentUser,
-    db: DatabaseSession,
-):
-    validate_scan_target(scan_request.domain)
-
+def perform_checks(scan_request: ScanRequest):
     try:
         dns_result = check_dns(scan_request.domain)
         spf_result = check_spf(scan_request.domain)
@@ -106,6 +102,27 @@ def scan_domain(
             detail="Scan failed",
         )
 
+    return result
+
+
+@router.post("/api/scan", response_model=ScanResponse)
+@limiter.limit("5/minute")
+def scan_domain(request: Request, scan_request: ScanRequest, current_user: CurrentUser, db: DatabaseSession):
+    validate_scan_target(scan_request.domain)
+    if os.getenv("SC_STAGE") == "1" and scan_request.domain.lower() != "example.com":
+        raise HTTPException(403, "Only example.com is available on this test server")
+    if not slots.acquire(blocking=False):
+        raise HTTPException(429, "Scanner busy")
+    try:
+        job = workers.submit(perform_checks, scan_request)
+    except Exception:
+        slots.release()
+        raise
+    job.add_done_callback(lambda _: slots.release())
+    try:
+        result = job.result(timeout=30)
+    except TimeoutError:
+        raise HTTPException(504, "Scan timed out")
     try:
         save_scan(
             db=db,

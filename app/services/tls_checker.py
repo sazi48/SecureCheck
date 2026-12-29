@@ -1,7 +1,8 @@
 import socket
 import ssl
 from datetime import datetime, timezone
-from ipaddress import ip_address
+from app.services.domain import resolve_public_ips
+from app.services.web_connection import tls_context
 
 
 def parse_certificate_date(value: str | None) -> datetime | None:
@@ -18,36 +19,6 @@ def parse_certificate_date(value: str | None) -> datetime | None:
         return None
 
 
-def _resolve_public_ips(domain: str) -> list[str]:
-    try:
-        ip_address(domain)
-        raise ValueError("IP addresses are not allowed")
-    except ValueError as exc:
-        if str(exc) == "IP addresses are not allowed":
-            raise
-
-    addresses = socket.getaddrinfo(
-        domain,
-        443,
-        type=socket.SOCK_STREAM,
-    )
-
-    if not addresses:
-        raise ValueError("Domain has no addresses")
-
-    result = set()
-
-    for address_info in addresses:
-        resolved_ip = ip_address(address_info[4][0])
-
-        if not resolved_ip.is_global:
-            raise ValueError("Non-public IP address is not allowed")
-
-        result.add(str(resolved_ip))
-
-    return sorted(result)
-
-
 def check_tls(domain: str) -> dict:
     empty_result = {
         "valid": None,
@@ -60,11 +31,12 @@ def check_tls(domain: str) -> dict:
     }
 
     try:
-        addresses = _resolve_public_ips(domain)
+        addresses = resolve_public_ips(domain)
     except (OSError, ValueError, TypeError):
         return empty_result.copy()
 
-    context = ssl.create_default_context()
+    context = tls_context()
+    failure = empty_result.copy()
 
     for resolved_ip in addresses:
         try:
@@ -110,12 +82,12 @@ def check_tls(domain: str) -> dict:
                 ).days,
             }
 
-        except ssl.SSLCertVerificationError:
-            return {
-                **empty_result,
-                "valid": False,
-            }
+        except ssl.SSLCertVerificationError as exc:
+            if getattr(exc, 'verify_code', None) in (18, 19, 20, 21):
+                failure = {**empty_result, 'error': 'untrusted_issuer'}
+            elif not failure.get('error'):
+                failure = {**empty_result, 'valid': False}
         except (OSError, ssl.SSLError, ValueError, TypeError):
             continue
 
-    return empty_result.copy()
+    return failure

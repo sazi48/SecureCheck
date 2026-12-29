@@ -3,15 +3,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import "../App.css";
 
-const API_URL = "http://127.0.0.1:8000";
 const CONSENT_POLICY_VERSION = "2026-10-12-v1";
 const EMAIL_DRAFT_KEY = "securecheck_registration_email";
 
 type AuthMode = "login" | "register";
 
 type AuthResponse = {
-    access_token?: string;
-    token_type?: string;
     detail?: string | { msg?: string }[];
 };
 
@@ -112,9 +109,9 @@ export default function AuthPage() {
             const endpoint =
                 mode === "register"
                     ? "/api/auth/register"
-                    : "/api/auth/login";
+                    : "/api/auth/session";
 
-            const response = await fetch(`${API_URL}${endpoint}`, {
+            const response = await fetch(`${endpoint}`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -152,17 +149,7 @@ export default function AuthPage() {
                 return;
             }
 
-            if (!data.access_token) {
-                throw new Error("Сервер не вернул токен авторизации.");
-            }
-
-            localStorage.setItem(
-                "securecheck_access_token",
-                data.access_token
-            );
-
             window.dispatchEvent(new Event("securecheck-auth-changed"));
-            navigate("/");
             navigate("/");
         } catch (err) {
             setError(

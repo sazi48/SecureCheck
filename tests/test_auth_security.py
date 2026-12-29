@@ -129,3 +129,15 @@ def test_me_rejects_token_for_nonexistent_user(security_client):
     )
 
     assert response.status_code == 401
+
+
+@pytest.mark.parametrize("payload", [
+    {"sub": "1"},
+    {"sub": "²", "exp": 4102444800},
+    {"sub": "2147483648", "exp": 4102444800},
+])
+def test_me_rejects_incomplete_or_invalid_claims(security_client, payload):
+    client, _ = security_client
+    token = jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
+    response = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 401

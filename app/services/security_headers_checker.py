@@ -1,77 +1,12 @@
 import http.client
 import socket
 import ssl
-from ipaddress import ip_address
+from app.services.domain import resolve_public_ips
+from app.services.web_connection import _PinnedHTTPSConnection
 
 from app.services.security_headers_assessment import (
     assess_security_headers,
 )
-
-
-def _resolve_public_ips(domain: str) -> list[str]:
-    """Возвращает публичные IP-адреса домена."""
-
-    try:
-        ip_address(domain)
-    except ValueError:
-        pass
-    else:
-        raise ValueError("IP addresses are not allowed")
-
-    addresses = socket.getaddrinfo(
-        domain,
-        443,
-        type=socket.SOCK_STREAM,
-    )
-
-    if not addresses:
-        raise ValueError("Domain has no addresses")
-
-    resolved_ips = set()
-
-    for address_info in addresses:
-        address = ip_address(address_info[4][0])
-
-        if not address.is_global:
-            raise ValueError("Non-public IP address is not allowed")
-
-        resolved_ips.add(str(address))
-
-    return sorted(resolved_ips)
-
-
-class _PinnedHTTPSConnection(http.client.HTTPSConnection):
-    """HTTPS-соединение с заранее проверенным IP."""
-
-    def __init__(
-        self,
-        domain: str,
-        resolved_ip: str,
-        timeout: float = 10,
-    ):
-        super().__init__(
-            host=domain,
-            port=443,
-            timeout=timeout,
-            context=ssl.create_default_context(),
-        )
-        self._resolved_ip = resolved_ip
-
-    def connect(self) -> None:
-        raw_socket = socket.create_connection(
-            (self._resolved_ip, self.port),
-            self.timeout,
-            self.source_address,
-        )
-
-        try:
-            self.sock = self._context.wrap_socket(
-                raw_socket,
-                server_hostname=self.host,
-            )
-        except Exception:
-            raw_socket.close()
-            raise
 
 
 def check_security_headers(domain: str) -> dict:
@@ -85,7 +20,7 @@ def check_security_headers(domain: str) -> dict:
     }
 
     try:
-        resolved_ips = _resolve_public_ips(domain)
+        resolved_ips = resolve_public_ips(domain)
     except (OSError, ValueError, TypeError):
         return unavailable_result
 

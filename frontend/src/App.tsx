@@ -6,6 +6,9 @@ import HistoryPage from "./pages/HistoryPage";
 import ReportPage from "./pages/ReportPage";
 import AuthPage from "./pages/AuthPage";
 import PrivacyPage from "./pages/PrivacyPage";
+import { demoReport } from "./demo";
+
+const demo = import.meta.env.MODE === "portfolio";
 
 type Language = "ru" | "en";
 
@@ -50,12 +53,13 @@ type ScanResult = {
     record?: string | null;
   };
   https?: {
-    available?: boolean;
+    available?: boolean | null;
     final_url?: string | null;
     status_code?: number | null;
   };
   tls?: {
     valid?: boolean | null;
+    error?: string | null;
     expired?: boolean | null;
     days_until_expiration?: number | null;
     not_after?: string | null;
@@ -225,24 +229,21 @@ const translations = {
 function App() {
   const [language, setLanguage] = useState<Language>("ru");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(
-    () => Boolean(localStorage.getItem("securecheck_access_token"))
-  );
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   useEffect(() => {
-  const syncAuthState = () => {
-    setIsLoggedIn(
-      Boolean(localStorage.getItem("securecheck_access_token"))
-    );
-  };
-
-  window.addEventListener("securecheck-auth-changed", syncAuthState);
-
-  return () => {
-    window.removeEventListener("securecheck-auth-changed", syncAuthState);
-  };
-}, []);
+    if (demo) return;
+    localStorage.removeItem('securecheck_access_token');
+    const syncAuthState = () => {
+      fetch('/api/auth/session').then(response => response.json())
+        .then(data => setIsLoggedIn(data.authenticated === true))
+        .catch(() => setIsLoggedIn(false));
+    };
+    syncAuthState();
+    window.addEventListener('securecheck-auth-changed', syncAuthState);
+    return () => window.removeEventListener('securecheck-auth-changed', syncAuthState);
+  }, []);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
-  const [domain, setDomain] = useState("");
+  const [domain, setDomain] = useState(demo ? demoReport.domain : "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -252,6 +253,11 @@ function App() {
 
   async function handleScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (demo) {
+      setResult(demoReport);
+      requestAnimationFrame(() => document.getElementById("demo-report")?.scrollIntoView());
+      return;
+    }
 
     const normalizedDomain = domain.trim();
     if (!normalizedDomain) return;
@@ -262,27 +268,16 @@ function App() {
     setExpandedRecords([]);
 
     try {
-      const token = localStorage.getItem("securecheck_access_token");
-
-      if (!token) {
-        setError(
-          language === "ru"
-            ? "Для проверки домена сначала войдите в аккаунт."
-            : "Please sign in before scanning a domain."
-        );
-        return;
-      }
-
-      const response = await fetch("http://127.0.0.1:8000/api/scan", {
+      const response = await fetch("/api/scan", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ domain: normalizedDomain }),
       });
 
 
+      if (response.status === 401) setIsLoggedIn(false);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -333,6 +328,7 @@ function App() {
   const dmarc = result?.dmarc;
   const https = result?.https;
   const tls = result?.tls;
+  const issuerError = tls?.error === "untrusted_issuer";
 
   const hasDnsData =
     !!dns &&
@@ -431,7 +427,7 @@ function App() {
       key: "tls",
       label: t.tls,
       status:
-        tls?.valid === true && tls.expired !== true
+        issuerError ? t.noData : tls?.valid === true && tls.expired !== true
           ? t.valid
           : tls?.expired === true
             ? t.expired
@@ -440,7 +436,8 @@ function App() {
               : t.noData,
       good: tls?.valid === true && tls.expired !== true,
       value:
-        tls?.valid === true && tls.expired !== true
+        issuerError ? (language === "ru" ? "Не удалось подтвердить издателя сертификата" : "Certificate issuer could not be verified")
+          : tls?.valid === true && tls.expired !== true
           ? t.valid
           : tls?.expired === true
             ? t.expired
@@ -458,11 +455,13 @@ function App() {
 
   return (
     <Routes>
+      {!demo && <>
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/login" element={<AuthPage />} />
       <Route path="/register" element={<AuthPage />} />
       <Route path="/history" element={<HistoryPage />} />
       <Route path="/report/:id" element={<ReportPage />} />
+      </>}
 
 
       <Route
@@ -481,9 +480,9 @@ function App() {
               </Link>
 
               <nav className="desktop-nav">
-                <a href="/#features">{t.navFeatures}</a>
-                <a href="/#how">{t.navHow}</a>
-                <Link to="/history">{t.navHistory}</Link>
+                <a href="#features">{t.navFeatures}</a>
+                <a href="#how">{t.navHow}</a>
+                {!demo && <Link to="/history">{t.navHistory}</Link>}
               </nav>
 
               <div className="topbar-actions">
@@ -534,7 +533,7 @@ function App() {
                     </div>
                   )}
                 </div>
-                  <div className="profile-menu">
+                  {!demo && <div className="profile-menu">
                     <button
                       type="button"
                       className="profile-trigger"
@@ -565,7 +564,9 @@ function App() {
                             <button
                               type="button"
                               className="profile-menu-item profile-logout"
-                              onClick={() => {
+                              onClick={async () => {
+                                const response = await fetch('/api/auth/logout', { method: 'POST' });
+                                if (!response.ok) return;
                                 localStorage.removeItem("securecheck_access_token");
                                 sessionStorage.removeItem("securecheck_registration_email");
                                 setIsLoggedIn(false);
@@ -596,10 +597,10 @@ function App() {
                         )}
                       </div>
                     )}
-                  </div>
+                  </div>}
 
-                  <a className="header-cta" href="/#scanner">
-                    {t.scan} <span aria-hidden="true">↗</span>
+                  <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck" : "#scanner"}>
+                    {demo ? "GitHub" : t.scan} <span aria-hidden="true">↗</span>
                   </a>
 
               </div>
@@ -611,7 +612,9 @@ function App() {
                 <div className="hero-copy">
                   <div className="eyebrow"><span className="live-dot" />{t.badge}</div>
                   <h1>{t.titleStart}<br /><span>{t.titleEnd}</span></h1>
-                  <p className="hero-description">{t.subtitle}</p>
+                  <p className="hero-description">{demo
+                    ? (language === "ru" ? "Портфолио Кирилла · React, FastAPI и PostgreSQL. Отчёт на вымышленных данных." : "Kirill’s portfolio · React, FastAPI and PostgreSQL. Sample report with fictional data.")
+                    : t.subtitle}</p>
 
                   <form className="scan-form" onSubmit={handleScan}>
                     <div className="input-wrap">
@@ -621,6 +624,7 @@ function App() {
                       </svg>
                       <input
                         value={domain}
+                        readOnly={demo}
                         onChange={(event) => setDomain(event.target.value)}
                         placeholder={t.placeholder}
                         aria-label={t.placeholder}
@@ -629,7 +633,7 @@ function App() {
                       />
                     </div>
                     <button className="scan-button" type="submit" disabled={loading}>
-                      {loading ? t.scanning : t.scan}
+                      {demo ? (language === "ru" ? "Открыть отчёт" : "View report") : loading ? t.scanning : t.scan}
                       {!loading && <span aria-hidden="true"> ↗</span>}
                     </button>
                   </form>
@@ -639,7 +643,7 @@ function App() {
                       <rect x="5" y="10" width="14" height="11" rx="2" />
                       <path d="M8 10V7a4 4 0 0 1 8 0v3" />
                     </svg>
-                    {t.privacy}
+                    {demo ? (language === "ru" ? "Демо без сетевых проверок" : "Demo without live scans") : t.privacy}
                   </p>
 
                   {error && <div className="error-message" role="alert">{error}</div>}
@@ -678,19 +682,19 @@ function App() {
               </section>
 
               {result && (
-                <section className="results-section section-wrap" id="results">
+                <section className="results-section section-wrap" id={demo ? "demo-report" : "results"}>
                   <div className="section-heading">
                     <div>
                       <div className="eyebrow"><span className="live-dot" />{t.report}</div>
                       <h2>{result.domain ?? domain}</h2>
                     </div>
-                    <span className="result-badge">{t.available}</span>
+                    <span className="result-badge">{demo ? "Demo" : t.available}</span>
                   </div>
 
                   <div className="results-grid">
                     <article className="result-card score-card">
                       <span className="card-label">{t.score}</span>
-                      <div className="score-number">{score ?? "—"}<span>/100</span></div>
+                      <div className="score-number">{score ?? "—"}{typeof score === "number" && <span>/100</span>}</div>
                       <div className="score-track">
                         <div
                           className="score-fill"
@@ -701,7 +705,11 @@ function App() {
                       </div>
                       <div className="score-grade">{t.grade}: {gradeLabel}</div>
                       {result.security_score?.disclaimer && (
-                        <p className="score-disclaimer">{t.disclaimer}</p>
+                        <p className="score-disclaimer">
+                          {typeof score === "number" ? t.disclaimer : language === "ru"
+                            ? "Для оценки недостаточно данных о HTTPS, TLS или HTTP-заголовках."
+                            : "There is insufficient HTTPS, TLS or HTTP header data to calculate a score."}
+                        </p>
                       )}
                     </article>
 
@@ -850,7 +858,7 @@ function App() {
                 <div className="eyebrow">SIMPLE WORKFLOW</div>
                 <h2>{t.howTitle}</h2>
                 <div className="steps-grid">
-                  {[t.step1, t.step2, t.step3].map((step, index) => (
+                  {[demo ? (language === "ru" ? "Выберите пример" : "Select the example") : t.step1, demo ? (language === "ru" ? "Откройте отчёт" : "Open the report") : t.step2, t.step3].map((step, index) => (
                     <div className="step-item" key={step}>
                       <span className="step-number">0{index + 1}</span><p>{step}</p>
                     </div>
