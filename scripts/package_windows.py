@@ -48,7 +48,8 @@ def main():
         for path in (ROOT / "app/services").glob("*.py"):
             if path.name != "scan_storage.py":
                 archive.write(path, path.relative_to(ROOT))
-        for name in ("app/desktop.py", "app/models/scan.py", "README.md", "README.ru.md"):
+        for name in ("app/desktop.py", "app/models/scan.py", "README.md",
+                     "docs/windows.png", "docs/windows-report.png"):
             archive.write(ROOT / name, name)
         include(archive, ROOT / "frontend/desktop-dist", Path("frontend/desktop-dist"))
         archive.writestr("SecureCheck.cmd", '@echo off\r\ncd /d "%~dp0"\r\n'
