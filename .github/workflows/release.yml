@@ -1,0 +1,33 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend -- --mode desktop
+      - run: python -m venv .venv
+      - run: .venv/Scripts/python -m pip install -r requirements.txt
+      - run: .venv/Scripts/python scripts/package_windows.py
+      - run: |
+          $zip = '.local/SecureCheck-Windows-x64.zip'
+          Expand-Archive $zip .local/check
+          Push-Location .local/check
+          runtime/python.exe -E -s -B -c "from app.desktop import create_app; create_app(8000)"
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          (Get-FileHash $zip).Hash + '  SecureCheck-Windows-x64.zip' | Set-Content .local/SHA256SUMS.txt
+          gh release create $env:GITHUB_REF_NAME $zip .local/SHA256SUMS.txt --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

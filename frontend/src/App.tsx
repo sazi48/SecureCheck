@@ -8,6 +8,7 @@ import AuthPage from "./pages/AuthPage";
 import PrivacyPage from "./pages/PrivacyPage";
 import { demoReport } from "./demo";
 
+const standalone = import.meta.env.MODE === 'desktop';
 const demo = import.meta.env.MODE === "portfolio";
 
 type Language = "ru" | "en";
@@ -231,7 +232,7 @@ function App() {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   useEffect(() => {
-    if (demo) return;
+    if (demo || standalone) return;
     localStorage.removeItem('securecheck_access_token');
     const syncAuthState = () => {
       fetch('/api/auth/session').then(response => response.json())
@@ -455,7 +456,7 @@ function App() {
 
   return (
     <Routes>
-      {!demo && <>
+      {!demo && !standalone && <>
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/login" element={<AuthPage />} />
       <Route path="/register" element={<AuthPage />} />
@@ -482,7 +483,7 @@ function App() {
               <nav className="desktop-nav">
                 <a href="#features">{t.navFeatures}</a>
                 <a href="#how">{t.navHow}</a>
-                {!demo && <Link to="/history">{t.navHistory}</Link>}
+                {!demo && !standalone && <Link to="/history">{t.navHistory}</Link>}
               </nav>
 
               <div className="topbar-actions">
@@ -533,7 +534,7 @@ function App() {
                     </div>
                   )}
                 </div>
-                  {!demo && <div className="profile-menu">
+                  {!demo && !standalone && <div className="profile-menu">
                     <button
                       type="button"
                       className="profile-trigger"
@@ -599,8 +600,8 @@ function App() {
                     )}
                   </div>}
 
-                  <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck" : "#scanner"}>
-                    {demo ? "GitHub" : t.scan} <span aria-hidden="true">↗</span>
+                  <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck/releases/latest" : "#scanner"}>
+                    {demo ? (language === 'ru' ? 'Скачать' : 'Download') : t.scan} <span aria-hidden="true">↗</span>
                   </a>
 
               </div>

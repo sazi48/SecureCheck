@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 from app.limiter import limiter
 from app.main import app
 from app.api import scan as scan_api
+from app.services import scanner
 from app.api.auth import get_current_user, get_db
 from app.models.base import Base
 from app.models.scan_history import ScanHistory
@@ -120,10 +121,10 @@ def error_client(test_db, test_user, monkeypatch):
 
 def mock_scan_checks(monkeypatch):
     monkeypatch.setattr(
-        scan_api, "is_valid_domain", lambda domain: True
+        scanner, "is_valid_domain", lambda domain: True
     )
     monkeypatch.setattr(
-        scan_api,
+        scanner,
         "check_dns",
         lambda domain: {
             "a": ["192.0.2.1"],
@@ -133,17 +134,17 @@ def mock_scan_checks(monkeypatch):
         },
     )
     monkeypatch.setattr(
-        scan_api,
+        scanner,
         "check_spf",
         lambda domain: {"found": False, "record": None},
     )
     monkeypatch.setattr(
-        scan_api,
+        scanner,
         "check_dmarc",
         lambda domain: {"found": False, "record": None},
     )
     monkeypatch.setattr(
-        scan_api,
+        scanner,
         "check_https",
         lambda domain: {
             "available": True,
@@ -152,7 +153,7 @@ def mock_scan_checks(monkeypatch):
         },
     )
     monkeypatch.setattr(
-        scan_api,
+        scanner,
         "check_tls",
         lambda domain: {
             "valid": True,
@@ -165,7 +166,7 @@ def mock_scan_checks(monkeypatch):
         },
     )
     monkeypatch.setattr(
-        scan_api,
+        scanner,
         "check_security_headers",
         lambda domain: {
             "available": True,
@@ -223,7 +224,7 @@ def test_scan_requires_authentication():
 
 def test_invalid_domain_is_rejected(client, monkeypatch):
     monkeypatch.setattr(
-        scan_api, "is_valid_domain", lambda domain: False
+        scanner, "is_valid_domain", lambda domain: False
     )
 
     response = client.post(
@@ -398,7 +399,7 @@ def test_scan_rate_limit_returns_429_and_stops_checks(
             "txt": [],
         }
     )
-    monkeypatch.setattr(scan_api, "check_dns", check_dns_mock)
+    monkeypatch.setattr(scanner, "check_dns", check_dns_mock)
 
     limiter.reset()
 
