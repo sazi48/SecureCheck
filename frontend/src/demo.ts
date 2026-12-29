@@ -22,7 +22,7 @@ export const demoReport = {
   security_score: {
     score: 95, grade: "excellent", disclaimer: "demo",
     findings: [{
-      check: "Content-Security-Policy", severity: "low",
+      check: "content_security_policy", severity: "low", deduction: 5,
       message: "Сайт не передаёт заголовок Content-Security-Policy.",
       recommendation: "Проверьте политику в режиме отчётности перед включением блокировки.",
     }],

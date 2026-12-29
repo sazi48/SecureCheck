@@ -653,8 +653,8 @@ function App() {
                     <button type="button" className="window-close" aria-label={language === "ru" ? "Закрыть" : "Close"}
                       onClick={() => windowHost?.postMessage("close")}><span className="close-icon" /></button>
                   </div>}
-                  {!standalone && <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck/releases/latest" : "#scanner"}>
-                    {demo ? (language === 'ru' ? 'Скачать' : 'Download') : t.scan} <span aria-hidden="true">↗</span>
+                  {!standalone && <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck.exe" : "#scanner"}>
+                    {demo ? (language === 'ru' ? 'Скачать EXE' : 'Download EXE') : t.scan} <span aria-hidden="true">↗</span>
                   </a>}
 
               </div>
@@ -667,7 +667,7 @@ function App() {
                   <div className="eyebrow"><span className="live-dot" />{t.badge}</div>
                   <h1>{t.titleStart}<br /><span>{t.titleEnd}</span></h1>
                   <p className="hero-description">{demo
-                    ? (language === "ru" ? "Портфолио Кирилла · React, FastAPI и PostgreSQL. Отчёт на вымышленных данных." : "Kirill’s portfolio · React, FastAPI and PostgreSQL. Sample report with fictional data.")
+                    ? (language === "ru" ? "Посмотрите пример отчёта. Чтобы проверить свой домен, скачайте SecureCheck для Windows." : "Explore a sample report. Download SecureCheck for Windows to scan your domain.")
                     : t.subtitle}</p>
 
                   <form className="scan-form" onSubmit={handleScan} aria-busy={loading}>
@@ -701,7 +701,9 @@ function App() {
                     </svg>
                     {standalone
                       ? (language === "ru" ? "DNS, SPF, DMARC, HTTPS, TLS и HTTP-заголовки" : "DNS, SPF, DMARC, HTTPS, TLS and HTTP headers")
-                      : demo ? (language === "ru" ? "Демо без сетевых проверок" : "Demo without live scans") : t.privacy}
+                      : demo ? <a href="https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck.exe">
+                        {language === "ru" ? "Скачать SecureCheck для Windows x64" : "Download SecureCheck for Windows x64"}
+                      </a> : t.privacy}
                   </p>
 
                   {error && <div className="error-message" role="alert">{error}</div>}
