@@ -6,6 +6,8 @@
 
 SecureCheck checks your domain configuration and explains what to improve. The downloadable app runs on your computer. The online demo shows a sample report for a fictional domain.
 
+![SecureCheck report](docs/preview.png)
+
 ## Run on Windows
 
 1. Download `SecureCheck-Windows-x64.zip` from Releases and extract the entire archive.
