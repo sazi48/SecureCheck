@@ -1,6 +1,6 @@
 # Текущее состояние
 
-Версия v0.2.0 для Windows запускается через SecureCheck.exe. Демо работает на https://sazi48.github.io/SecureCheck/. Для обновления демо собери frontend в режиме portfolio и опубликуй содержимое portfolio-dist в ветке gh-pages.
+Версия v0.2.1 для Windows x64 распространяется одним файлом SecureCheck.exe. Демо работает на https://sazi48.github.io/SecureCheck/. Для обновления демо собери frontend в режиме portfolio и опубликуй содержимое portfolio-dist в ветке gh-pages.
 
 Локальный MVP работает. PostgreSQL 17.10 слушает 127.0.0.1:55432, API — 127.0.0.1:8000, Vite — 127.0.0.1:5173. Для повторного запуска используй start.ps1. Схема на b7adf2584659. Проверка test.ps1 -Audit прошла, 64 теста и два предупреждения. Подробности в [отчёте](RECOVERY_REPORT.md).
 
