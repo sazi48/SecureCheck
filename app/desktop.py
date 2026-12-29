@@ -1,6 +1,7 @@
 """Local browser application. No database or account services are loaded."""
 from pathlib import Path
 import socket
+import sys
 import webbrowser
 
 from fastapi import FastAPI, Request
@@ -55,8 +56,11 @@ def main():
         port = listener.getsockname()[1]
         app = create_app(port)
         url = f"http://127.0.0.1:{port}/"
-        print(f"SecureCheck: {url}   Ctrl+C to stop", flush=True)
-        webbrowser.open(url)
+        if sys.argv[1:] == ["--window"]:
+            print(url, flush=True)
+        else:
+            print(f"SecureCheck: {url}   Ctrl+C to stop", flush=True)
+            webbrowser.open(url)
         server = uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False))
         server.run(sockets=[listener])
 

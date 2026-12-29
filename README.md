@@ -6,7 +6,7 @@
 
 [Download for Windows x64](https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck-Windows-x64.zip) · [Live demo](https://sazi48.github.io/SecureCheck/) · [Source](https://github.com/sazi48/SecureCheck)
 
-SecureCheck checks your domain configuration and explains what to improve. SecureCheck.cmd starts a local server and opens the scanner in your browser. The online demo shows a sample report for a fictional domain.
+SecureCheck checks your domain configuration and explains what to improve. The Windows app opens in its own window and runs the scanner locally. The online demo shows a sample report for a fictional domain.
 
 ![SecureCheck for Windows](docs/windows.png)
 
@@ -15,9 +15,9 @@ SecureCheck checks your domain configuration and explains what to improve. Secur
 ### Run on Windows
 
 1. Download `SecureCheck-Windows-x64.zip` from Releases and extract the entire archive.
-2. Run `SecureCheck.cmd`. If your browser does not open, copy the address printed in the terminal.
+2. Run `SecureCheck.exe`. The app uses Microsoft Edge WebView2 Runtime, included with Windows 11.
 3. Enter a domain such as `example.com` without a scheme or path. Select **Scan domain**.
-4. Press Ctrl+C in the terminal to stop the app.
+4. Close the window to stop the scanner.
 
 Python is bundled. No account or database is required. Refreshing the page clears the report. Scans require internet access, DNS and TCP port 443. Only check domains you own or have permission to assess.
 
@@ -51,7 +51,7 @@ The full React, FastAPI and PostgreSQL application supports accounts and scan hi
 
 [Скачать для Windows x64](https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck-Windows-x64.zip) · [Демо](https://sazi48.github.io/SecureCheck/) · [Архитектура](docs/ARCHITECTURE.md)
 
-SecureCheck проверяет настройки вашего домена и объясняет, что можно улучшить. SecureCheck.cmd запускает локальный сервер и открывает сканер в браузере. Онлайн-демо показывает пример отчёта для вымышленного домена.
+SecureCheck проверяет настройки вашего домена и объясняет, что можно улучшить. Приложение открывается в собственном окне и выполняет проверки на вашем компьютере. Онлайн-демо показывает пример отчёта для вымышленного домена.
 
 ![SecureCheck для Windows](docs/windows.png)
 
@@ -60,9 +60,9 @@ SecureCheck проверяет настройки вашего домена и �
 ### Запуск на Windows
 
 1. Скачайте `SecureCheck-Windows-x64.zip` из раздела Releases и распакуйте весь архив.
-2. Запустите `SecureCheck.cmd`. Если браузер не открылся, скопируйте адрес из окна терминала.
+2. Запустите `SecureCheck.exe`. Приложению нужен Microsoft Edge WebView2 Runtime, который входит в Windows 11.
 3. Введите домен своего сайта без протокола и пути, например `example.com`. Нажмите «Проверить домен».
-4. Для остановки нажмите Ctrl+C в терминале.
+4. Закройте окно, чтобы остановить сканер.
 
 Python входит в архив. Учётная запись и база данных для этой версии не нужны. Отчёт доступен до обновления страницы. Для проверки нужны интернет и доступ к DNS и TCP 443. Проверяйте только свои домены или цели, на которые у вас есть разрешение.
 
