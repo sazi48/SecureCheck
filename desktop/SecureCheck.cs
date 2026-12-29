@@ -13,6 +13,8 @@ internal sealed class ScannerWindow : Form
     private Process scanner;
     private readonly bool smokeTest;
     private readonly bool checkExample;
+    private bool fullscreen;
+    private Rectangle windowBounds;
 
     [STAThread]
     static void Main(string[] args)
@@ -30,7 +32,8 @@ internal sealed class ScannerWindow : Form
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Size = new Size(1280, 900);
+        WindowState = FormWindowState.Normal;
+        Size = new Size(1240, 800);
         MinimumSize = new Size(390, 600);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(11, 16, 24);
@@ -49,9 +52,39 @@ internal sealed class ScannerWindow : Form
         };
     }
 
+    protected override void WndProc(ref Message message)
+    {
+        const int systemCommand = 0x0112;
+        const int maximize = 0xF030;
+        if (message.Msg == systemCommand && (message.WParam.ToInt64() & 0xFFF0) == maximize) {
+            ToggleFullscreen();
+            return;
+        }
+        base.WndProc(ref message);
+    }
+
+    private void ToggleFullscreen()
+    {
+        if (!fullscreen) {
+            windowBounds = Bounds;
+            var screen = Screen.FromHandle(Handle);
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = screen.Bounds;
+        } else {
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = windowBounds;
+        }
+        fullscreen = !fullscreen;
+        if (view.CoreWebView2 != null)
+            view.CoreWebView2.PostWebMessageAsString(fullscreen ? "fullscreen" : "windowed");
+    }
+
     private async void Start(object sender, EventArgs args)
     {
         try {
+            var area = Screen.FromHandle(Handle).WorkingArea;
+            Size = new Size(Math.Min(Width, area.Width * 9 / 10), Math.Min(Height, area.Height * 9 / 10));
+            CenterToScreen();
             string root = AppDomain.CurrentDomain.BaseDirectory;
             scanner = Process.Start(new ProcessStartInfo {
                 FileName = Path.Combine(root, "runtime", "python.exe"),
@@ -75,9 +108,16 @@ internal sealed class ScannerWindow : Form
             var environment = await CoreWebView2Environment.CreateAsync(null, profile);
             await view.EnsureCoreWebView2Async(environment);
             var browser = view.CoreWebView2;
+            browser.WebMessageReceived += (s, e) => {
+                if (e.Source.Split('#')[0] == url && e.TryGetWebMessageAsString() == "toggle-fullscreen")
+                    ToggleFullscreen();
+            };
             browser.Settings.AreDevToolsEnabled = false;
             browser.Settings.AreDefaultContextMenusEnabled = false;
             browser.NavigationStarting += (s, e) => e.Cancel = e.Uri.Split('#')[0] != url;
+            browser.NavigationCompleted += (s, e) => {
+                if (e.IsSuccess && fullscreen) browser.PostWebMessageAsString("fullscreen");
+            };
             browser.NewWindowRequested += (s, e) => e.Handled = true;
             if (smokeTest) browser.NavigationCompleted += CheckPage;
             browser.Navigate(url);
@@ -95,13 +135,32 @@ internal sealed class ScannerWindow : Form
             for (int i = 0; i < 50; i++) {
                 string result = await view.ExecuteScriptAsync("!!document.querySelector('.scan-button')");
                 if (result == "true") {
-                    if (!checkExample || await CheckExample()) Environment.ExitCode = 0;
+                    if (await CheckFullscreen() && (!checkExample || await CheckExample()))
+                        Environment.ExitCode = 0;
                     break;
                 }
                 await Task.Delay(100);
             }
         }
         Close();
+    }
+
+    private async Task<bool> CheckFullscreen()
+    {
+        var initial = Bounds;
+        var screen = Screen.FromHandle(Handle).Bounds;
+        var command = Message.Create(Handle, 0x0112, new IntPtr(0xF030), IntPtr.Zero);
+        WndProc(ref command);
+        if (!fullscreen || Bounds != screen) return false;
+        for (int i = 0; i < 30; i++) {
+            if (await view.ExecuteScriptAsync("!!document.querySelector('.exit-fullscreen')") == "true") {
+                await view.ExecuteScriptAsync("document.querySelector('.exit-fullscreen').click()");
+                for (int j = 0; j < 30 && fullscreen; j++) await Task.Delay(50);
+                return !fullscreen && Bounds == initial;
+            }
+            await Task.Delay(100);
+        }
+        return false;
     }
 
     private async Task<bool> CheckExample()

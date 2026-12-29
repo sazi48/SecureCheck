@@ -29,16 +29,3 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Retire previous preview releases
-        if: github.ref == 'refs/tags/v1.0.0' && github.repository == 'sazi48/SecureCheck'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $release = gh release view v1.0.0 --json assets,isDraft | ConvertFrom-Json
-          if ($LASTEXITCODE -or $release.isDraft -or !($release.assets.name -contains 'SecureCheck.exe')) {
-            throw 'The new executable is not published'
-          }
-          foreach ($tag in @('v0.1.0', 'v0.2.0', 'v0.2.1')) {
-            gh release delete $tag --yes
-            if ($LASTEXITCODE) { exit 1 }
-          }

@@ -9,6 +9,9 @@ import PrivacyPage from "./pages/PrivacyPage";
 import { demoReport } from "./demo";
 
 const standalone = import.meta.env.MODE === 'desktop';
+const windowHost = (window as Window & { chrome?: { webview?: EventTarget & {
+  postMessage: (message: string) => void;
+} } }).chrome?.webview;
 const demo = import.meta.env.MODE === "portfolio";
 
 type Language = "ru" | "en";
@@ -231,6 +234,23 @@ function App() {
   const [language, setLanguage] = useState<Language>("ru");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    if (!standalone || !windowHost) return;
+    const update = (event: Event) => setFullscreen((event as MessageEvent).data === "fullscreen");
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === "F11" || (fullscreen && event.key === "Escape")) {
+        event.preventDefault();
+        windowHost.postMessage("toggle-fullscreen");
+      }
+    };
+    windowHost.addEventListener("message", update);
+    window.addEventListener("keydown", keyboard);
+    return () => {
+      windowHost.removeEventListener("message", update);
+      window.removeEventListener("keydown", keyboard);
+    };
+  }, [fullscreen]);
   useEffect(() => {
     if (demo || standalone) return;
     localStorage.removeItem('securecheck_access_token');
@@ -490,6 +510,10 @@ function App() {
               </nav>}
 
               <div className="topbar-actions">
+                {standalone && fullscreen && <button className="exit-fullscreen" type="button"
+                  onClick={() => windowHost?.postMessage("toggle-fullscreen")}>
+                  {language === "ru" ? "В окно" : "Windowed"} · Esc
+                </button>}
                 <div className="language-picker">
                   <button
                     type="button"
@@ -614,13 +638,11 @@ function App() {
               <section className="hero" id="scanner">
                 <div className="hero-glow" />
                 <div className="hero-copy">
-                  {standalone ? <h1>{language === "ru" ? "Проверка домена" : "Domain check"}</h1> : <>
                   <div className="eyebrow"><span className="live-dot" />{t.badge}</div>
                   <h1>{t.titleStart}<br /><span>{t.titleEnd}</span></h1>
                   <p className="hero-description">{demo
                     ? (language === "ru" ? "Портфолио Кирилла · React, FastAPI и PostgreSQL. Отчёт на вымышленных данных." : "Kirill’s portfolio · React, FastAPI and PostgreSQL. Sample report with fictional data.")
                     : t.subtitle}</p>
-                  </>}
 
                   <form className="scan-form" onSubmit={handleScan}>
                     <div className="input-wrap">
@@ -657,7 +679,7 @@ function App() {
                   {error && <div className="error-message" role="alert">{error}</div>}
                 </div>
 
-                {!standalone && <div className="hero-visual" aria-label="Security analytics illustration">
+                <div className="hero-visual" aria-label="Security analytics illustration">
                   <div className="orbit orbit-one" />
                   <div className="orbit orbit-two" />
                   <div className="visual-grid" />
@@ -670,16 +692,16 @@ function App() {
                   </div>
                   <div className="floating-chip chip-top">
                     <span className="chip-icon">↗</span>
-                    <span><b>HTTPS / TLS</b><small>Encrypted connection</small></span>
+                    <span><b>HTTPS / TLS</b><small>{language === "ru" ? "Шифрование соединения" : "Encrypted connection"}</small></span>
                     <span className="chip-status">●</span>
                   </div>
                   <div className="floating-chip chip-bottom">
                     <span className="chip-icon">{`{ }`}</span>
-                    <span><b>DNS / DMARC</b><small>Domain configuration</small></span>
+                    <span><b>DNS / DMARC</b><small>{language === "ru" ? "Настройки домена" : "Domain configuration"}</small></span>
                     <span className="chip-status">●</span>
                   </div>
-                  <div className="visual-caption"><span className="live-dot" /><span>DOMAIN INTELLIGENCE</span></div>
-                </div>}
+                  {!standalone && <div className="visual-caption"><span className="live-dot" /><span>DOMAIN INTELLIGENCE</span></div>}
+                </div>
               </section>
 
               {!standalone && <section className="trust-strip">

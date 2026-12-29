@@ -17,19 +17,38 @@ SecureCheck checks your domain configuration and explains what to improve. The W
 1. Download `SecureCheck.exe` from Releases. No extraction is needed.
 2. Run `SecureCheck.exe`. The app uses Microsoft Edge WebView2 Runtime, included with Windows 11.
 3. Enter a domain such as `example.com` without a scheme or path. Select **Scan domain**.
-4. Close the window to stop the scanner.
+4. Maximize the window or press F11 for full screen. Press Esc or choose **Windowed** to restore the window. Close it to stop the scanner.
 
 The executable includes Python and extracts its files to a temporary directory on launch. No account or database is required. Refreshing the page clears the report. Scans require internet access, DNS and TCP port 443. Only check domains you own or have permission to assess.
 
 The optional SHA256SUMS.txt file contains the checksum for SecureCheck.exe. Compare it with the output of Get-FileHash .\SecureCheck.exe in PowerShell.
 
-### What the report covers
+### Reading the report
 
-- DNS records (A, AAAA, MX and TXT), SPF and DMARC presence.
-- HTTPS response, TLS certificate validity and expiration.
-- HTTP security headers and configuration suggestions.
+Expand a card to view the underlying records. SecureCheck checks the domain you enter. For example, a check of www.example.com may differ from one of example.com.
 
-The score reflects the available checks. Incomplete results may leave it blank. A score cannot guarantee site security.
+| Check | What you can learn |
+| --- | --- |
+| DNS | A and AAAA list IPv4 and IPv6 addresses. MX lists mail servers. TXT contains published text records. Missing IPv6 alone does not lower your score. |
+| SPF | A TXT record beginning with v=spf1 describes who may send mail for the domain. The checker detects the record without testing actual mail delivery. |
+| DMARC | A TXT record at _dmarc describes the policy for mail that fails authentication. A policy of p=none requests monitoring. |
+| HTTPS | The scanner requests the home page on port 443 without following redirects. A 301 means the server responded with a redirect. A 403 means the server refused the request. |
+| TLS | The scanner checks the certificate chain, domain name and validity period. The remaining days help you plan renewal. |
+| HTTP headers | HSTS enforces HTTPS. CSP limits content sources. X-Content-Type-Options prevents MIME sniffing. X-Frame-Options limits embedding. Referrer-Policy controls what a browser shares when following links. CSP Report-Only reports violations without blocking content. |
+
+### How the score works
+
+The score starts at 100. Confirmed HTTPS unavailability and an invalid or expired certificate each cost 25 points. A valid certificate expiring within seven days costs 15 points, or 5 points if it expires in 8–30 days.
+
+Missing HSTS and CSP cost 5 points each. Missing X-Content-Type-Options and X-Frame-Options cost 3 each. Missing Referrer-Policy costs 2. SPF and DMARC are informational. For example, missing all five scored headers leaves 82 points when the other checks pass.
+
+Grades are excellent at 90–100, good at 75–89, fair at 50–74 and poor below 50. If HTTPS or TLS is inconclusive, or headers are unavailable with valid TLS, the app leaves the score blank.
+
+### Limits and troubleshooting
+
+The app checks public domain settings from your network. It does not inspect application code, passwords or private pages. A high score cannot guarantee security. DNS timeouts can look like missing records. Retry before changing settings. Use a domain name without a path or port. Private addresses and IP literals are rejected. The scan has a 30-second response timeout.
+
+Windows SmartScreen may flag an unsigned download. The checksum verifies file integrity but cannot establish publisher identity.
 
 [Changelog](docs/CHANGELOG.md) · [Report a bug](https://github.com/sazi48/SecureCheck/issues/new)
 
@@ -50,19 +69,38 @@ SecureCheck проверяет настройки вашего домена и �
 1. Скачайте `SecureCheck.exe` из раздела Releases. Распаковывать архив не нужно.
 2. Запустите `SecureCheck.exe`. Приложению нужен Microsoft Edge WebView2 Runtime, который входит в Windows 11.
 3. Введите домен своего сайта без протокола и пути, например `example.com`. Нажмите «Проверить домен».
-4. Закройте окно, чтобы остановить сканер.
+4. Нажмите кнопку разворачивания окна или F11 для перехода на весь экран. Чтобы вернуться, нажмите Esc или «В окно». Закройте окно, чтобы остановить сканер.
 
 При запуске приложение распаковывает Python и библиотеки во временную папку. Учётная запись и база данных для этой версии не нужны. Отчёт доступен до обновления страницы. Для проверки нужны интернет и доступ к DNS и TCP 443. Проверяйте только свои домены или цели, на которые у вас есть разрешение.
 
 В файле SHA256SUMS.txt указана контрольная сумма SecureCheck.exe. Для проверки сравните её с результатом команды Get-FileHash .\SecureCheck.exe в PowerShell.
 
-### Что показывает отчёт
+### Как читать отчёт
 
-- DNS-записи A, AAAA, MX и TXT, наличие SPF и DMARC.
-- Ответ HTTPS, действительность сертификата TLS и срок его действия.
-- Заголовки безопасности и рекомендации по настройке.
+Нажмите «Подробнее» на карточке, чтобы увидеть исходные данные. Проверка относится к введённому имени. Например, у www.example.com и example.com могут быть разные настройки.
 
-Оценка отражает доступные результаты. При недостающих данных она может отсутствовать. Проверка не гарантирует безопасность сайта.
+| Проверка | Что показывает результат |
+| --- | --- |
+| DNS | A и AAAA указывают адреса IPv4 и IPv6. MX перечисляет почтовые серверы. TXT содержит текстовые записи. Отсутствие IPv6 само по себе не снижает оценку. |
+| SPF | Запись TXT с префиксом v=spf1 описывает, кто может отправлять письма от имени домена. Сканер проверяет наличие записи. |
+| DMARC | Запись TXT на поддомене _dmarc задаёт политику для писем, не прошедших проверку подлинности. Политика p=none используется для наблюдения. |
+| HTTPS | Сканер запрашивает главную страницу на порту 443 без перехода по перенаправлениям. Код 301 означает перенаправление, 403 — отказ в доступе. В обоих случаях сервер ответил по HTTPS. |
+| TLS | Проверяется цепочка доверия, соответствие имени домена и срок действия сертификата. По числу оставшихся дней можно запланировать обновление. |
+| HTTP-заголовки | HSTS требует HTTPS. CSP ограничивает источники контента. X-Content-Type-Options запрещает угадывать тип содержимого. X-Frame-Options ограничивает встраивание страницы. Referrer-Policy управляет передачей адреса исходной страницы. CSP Report-Only сообщает о нарушениях без блокировки. |
+
+### Как рассчитывается оценка
+
+Начальный балл — 100. За подтверждённую недоступность HTTPS и за недействительный или просроченный сертификат снимается по 25 баллов. Если действительный сертификат истекает через семь дней или раньше, снимается 15 баллов. При сроке от 8 до 30 дней снимается 5.
+
+За отсутствие HSTS и CSP снимается по 5 баллов, X-Content-Type-Options и X-Frame-Options — по 3, Referrer-Policy — 2. SPF и DMARC на оценку не влияют. Если остальные проверки прошли, а всех пяти заголовков нет, итог составит 82 балла.
+
+90–100 — отлично, 75–89 — хорошо, 50–74 — требуется внимание, ниже 50 — низкая оценка. Если результат HTTPS или TLS неизвестен либо при действительном TLS не удалось получить заголовки, оценка остаётся пустой.
+
+### Ограничения и ошибки
+
+Сканер проверяет публичные настройки из вашей сети. Он не анализирует исходный код, пароли и закрытые страницы. Высокий балл не гарантирует безопасность сайта. При таймауте DNS запись может выглядеть отсутствующей. Повторите проверку перед изменением настроек. Указывайте домен без пути и порта. IP-адреса и внутренние сетевые адреса отклоняются. Время ожидания результата ограничено 30 секундами.
+
+Windows SmartScreen может предупредить о файле без цифровой подписи. Контрольная сумма позволяет проверить целостность файла. Для подтверждения издателя нужна цифровая подпись.
 
 [Изменения](docs/CHANGELOG.md) · [Сообщить об ошибке](https://github.com/sazi48/SecureCheck/issues/new)
 
