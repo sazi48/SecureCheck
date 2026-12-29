@@ -27,11 +27,15 @@ internal sealed class ScannerWindow : Form
         checkExample = mode == "--check-example";
         smokeTest = mode == "--smoke-test" || checkExample;
         Text = "SecureCheck";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        AutoScaleDimensions = new SizeF(96, 96);
+        AutoScaleMode = AutoScaleMode.Dpi;
         Size = new Size(1280, 900);
         MinimumSize = new Size(390, 600);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(11, 16, 24);
         Controls.Add(view);
+        view.DefaultBackgroundColor = BackColor;
         Shown += Start;
         FormClosed += delegate {
             view.Dispose();

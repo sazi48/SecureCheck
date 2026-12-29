@@ -13,6 +13,8 @@ BASE = Path(sys.base_prefix)
 SITE = Path(sys.prefix) / "Lib/site-packages"
 OUTPUT = ROOT / ".local/SecureCheck.exe"
 COMPILER = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+WINDOW_OPTIONS = ["/win32manifest:" + str(ROOT / "desktop/SecureCheck.manifest"),
+                  "/win32icon:" + str(ROOT / "desktop/SecureCheck.ico")]
 SDK = ROOT / ".local/webview2.zip"
 SDK_URL = ("https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/"
            "1.0.3650.58/microsoft.web.webview2.1.0.3650.58.nupkg")
@@ -37,6 +39,7 @@ def build_window(archive):
             archive.writestr("WebView2-" + name, sdk.read(name))
         output = target / "SecureCheck.exe"
         subprocess.run([COMPILER, "/nologo", "/target:winexe", "/platform:x64",
+                        *WINDOW_OPTIONS,
                         "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll",
                         *references, "/out:" + str(output), ROOT / "desktop/SecureCheck.cs"], check=True)
         archive.write(output, output.name)
@@ -59,6 +62,7 @@ def main():
         with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED) as archive:
             package(archive)
         subprocess.run([COMPILER, "/nologo", "/target:winexe", "/platform:x64",
+                        *WINDOW_OPTIONS,
                         "/reference:System.Windows.Forms.dll", "/reference:System.IO.Compression.dll",
                         "/reference:System.IO.Compression.FileSystem.dll",
                         "/resource:" + str(payload) + ",SecureCheck.payload",

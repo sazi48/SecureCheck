@@ -21,6 +21,8 @@ SecureCheck checks your domain configuration and explains what to improve. The W
 
 The executable includes Python and extracts its files to a temporary directory on launch. No account or database is required. Refreshing the page clears the report. Scans require internet access, DNS and TCP port 443. Only check domains you own or have permission to assess.
 
+The optional SHA256SUMS.txt file contains the checksum for SecureCheck.exe. Compare it with the output of Get-FileHash .\SecureCheck.exe in PowerShell.
+
 ### What the report covers
 
 - DNS records (A, AAAA, MX and TXT), SPF and DMARC presence.
@@ -29,21 +31,7 @@ The executable includes Python and extracts its files to a temporary directory o
 
 The score reflects the available checks. Incomplete results may leave it blank. A score cannot guarantee site security.
 
-### Run from source
-
-Install Python 3.11 and Node.js 24 with npm. From the repository root in PowerShell, run
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-npm ci --prefix frontend
-npm run build --prefix frontend -- --mode desktop
-.\.venv\Scripts\python -m app.desktop
-```
-
-The full React, FastAPI and PostgreSQL application supports accounts and scan history. Install PowerShell 7.2+ and extract the [PostgreSQL 17](https://www.enterprisedb.com/download-postgresql-binaries) pgsql folder into .local. Run `.\setup.ps1` and `.\start.ps1`, then open http://127.0.0.1:5173/. Run `.\test.ps1` to check the application.
-
-[Architecture in Russian](docs/ARCHITECTURE.md) · [Changelog](docs/CHANGELOG.md) · [Report a bug](https://github.com/sazi48/SecureCheck/issues/new)
+[Changelog](docs/CHANGELOG.md) · [Report a bug](https://github.com/sazi48/SecureCheck/issues/new)
 
 [Back to top](#securecheck)
 
@@ -66,6 +54,8 @@ SecureCheck проверяет настройки вашего домена и �
 
 При запуске приложение распаковывает Python и библиотеки во временную папку. Учётная запись и база данных для этой версии не нужны. Отчёт доступен до обновления страницы. Для проверки нужны интернет и доступ к DNS и TCP 443. Проверяйте только свои домены или цели, на которые у вас есть разрешение.
 
+В файле SHA256SUMS.txt указана контрольная сумма SecureCheck.exe. Для проверки сравните её с результатом команды Get-FileHash .\SecureCheck.exe в PowerShell.
+
 ### Что показывает отчёт
 
 - DNS-записи A, AAAA, MX и TXT, наличие SPF и DMARC.
@@ -74,20 +64,6 @@ SecureCheck проверяет настройки вашего домена и �
 
 Оценка отражает доступные результаты. При недостающих данных она может отсутствовать. Проверка не гарантирует безопасность сайта.
 
-### Запуск из исходников
-
-Понадобятся Python 3.11 и Node.js 24 с npm. В PowerShell из корня проекта выполните
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-npm ci --prefix frontend
-npm run build --prefix frontend -- --mode desktop
-.\.venv\Scripts\python -m app.desktop
-```
-
-Для полной версии с регистрацией и историей нужны PowerShell 7.2+ и [PostgreSQL 17](https://www.enterprisedb.com/download-postgresql-binaries). Распакуйте каталог pgsql в .local, затем выполните `.\setup.ps1`, `.\start.ps1` и откройте http://127.0.0.1:5173/. Проверки запускаются через `.\test.ps1`.
-
-[Безопасность](docs/SECURITY_AUDIT.md) · [Изменения](docs/CHANGELOG.md) · [Сообщить об ошибке](https://github.com/sazi48/SecureCheck/issues/new)
+[Изменения](docs/CHANGELOG.md) · [Сообщить об ошибке](https://github.com/sazi48/SecureCheck/issues/new)
 
 [Наверх](#securecheck)

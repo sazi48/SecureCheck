@@ -285,6 +285,9 @@ function App() {
 
       const data: ScanResult = await response.json();
       setResult(data);
+      if (standalone) {
+        requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView());
+      }
     } catch {
       setError(t.error);
     } finally {
@@ -468,7 +471,7 @@ function App() {
       <Route
         path="*"
         element={
-          <div className="app-shell">
+          <div className={standalone ? "app-shell desktop-app" : "app-shell"}>
             <header className="topbar">
               <Link className="brand" to="/" aria-label="SecureCheck home">
                 <span className="brand-mark">
@@ -480,11 +483,11 @@ function App() {
                 <span>Secure<span className="brand-light">Check</span></span>
               </Link>
 
-              <nav className="desktop-nav">
+              {!standalone && <nav className="desktop-nav">
                 <a href="#features">{t.navFeatures}</a>
                 <a href="#how">{t.navHow}</a>
                 {!demo && !standalone && <Link to="/history">{t.navHistory}</Link>}
-              </nav>
+              </nav>}
 
               <div className="topbar-actions">
                 <div className="language-picker">
@@ -600,9 +603,9 @@ function App() {
                     )}
                   </div>}
 
-                  <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck/releases/latest" : "#scanner"}>
+                  {!standalone && <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck/releases/latest" : "#scanner"}>
                     {demo ? (language === 'ru' ? 'Скачать' : 'Download') : t.scan} <span aria-hidden="true">↗</span>
-                  </a>
+                  </a>}
 
               </div>
             </header>
@@ -611,11 +614,13 @@ function App() {
               <section className="hero" id="scanner">
                 <div className="hero-glow" />
                 <div className="hero-copy">
+                  {standalone ? <h1>{language === "ru" ? "Проверка домена" : "Domain check"}</h1> : <>
                   <div className="eyebrow"><span className="live-dot" />{t.badge}</div>
                   <h1>{t.titleStart}<br /><span>{t.titleEnd}</span></h1>
                   <p className="hero-description">{demo
                     ? (language === "ru" ? "Портфолио Кирилла · React, FastAPI и PostgreSQL. Отчёт на вымышленных данных." : "Kirill’s portfolio · React, FastAPI and PostgreSQL. Sample report with fictional data.")
                     : t.subtitle}</p>
+                  </>}
 
                   <form className="scan-form" onSubmit={handleScan}>
                     <div className="input-wrap">
@@ -644,13 +649,15 @@ function App() {
                       <rect x="5" y="10" width="14" height="11" rx="2" />
                       <path d="M8 10V7a4 4 0 0 1 8 0v3" />
                     </svg>
-                    {demo ? (language === "ru" ? "Демо без сетевых проверок" : "Demo without live scans") : t.privacy}
+                    {standalone
+                      ? (language === "ru" ? "DNS, SPF, DMARC, HTTPS, TLS и HTTP-заголовки" : "DNS, SPF, DMARC, HTTPS, TLS and HTTP headers")
+                      : demo ? (language === "ru" ? "Демо без сетевых проверок" : "Demo without live scans") : t.privacy}
                   </p>
 
                   {error && <div className="error-message" role="alert">{error}</div>}
                 </div>
 
-                <div className="hero-visual" aria-label="Security analytics illustration">
+                {!standalone && <div className="hero-visual" aria-label="Security analytics illustration">
                   <div className="orbit orbit-one" />
                   <div className="orbit orbit-two" />
                   <div className="visual-grid" />
@@ -672,15 +679,15 @@ function App() {
                     <span className="chip-status">●</span>
                   </div>
                   <div className="visual-caption"><span className="live-dot" /><span>DOMAIN INTELLIGENCE</span></div>
-                </div>
+                </div>}
               </section>
 
-              <section className="trust-strip">
+              {!standalone && <section className="trust-strip">
                 <div><span className="strip-number">01</span><span>DNS & EMAIL SECURITY</span></div>
                 <div><span className="strip-number">02</span><span>HTTPS & TLS ANALYSIS</span></div>
                 <div><span className="strip-number">03</span><span>SECURITY HEADERS</span></div>
                 <div><span className="strip-number">04</span><span>RISK SCORE</span></div>
-              </section>
+              </section>}
 
               {result && (
                 <section className="results-section section-wrap" id={demo ? "demo-report" : "results"}>
@@ -834,6 +841,7 @@ function App() {
                 </section>
               )}
 
+              {!standalone && <>
               <section className="features-section section-wrap" id="features">
                 <div className="section-heading">
                   <div><div className="eyebrow">SECURECHECK PLATFORM</div><h2>{t.featuresTitle}</h2></div>
@@ -866,9 +874,10 @@ function App() {
                   ))}
                 </div>
               </section>
+              </>}
             </main>
 
-            <footer className="footer">
+            {!standalone && <footer className="footer">
               <Link className="brand" to="/">
                 <span className="brand-mark">
                   <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -880,7 +889,7 @@ function App() {
               </Link>
               <p>{t.footer}</p>
               <span className="footer-version">SECURECHECK / 01.0</span>
-            </footer>
+            </footer>}
           </div>
         }
       />

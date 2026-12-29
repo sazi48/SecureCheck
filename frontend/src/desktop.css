@@ -1,0 +1,108 @@
+.desktop-app {
+  font-family: "Segoe UI", sans-serif;
+  --font-ui: "Segoe UI", sans-serif;
+  --font-body: "Segoe UI", sans-serif;
+  --text-base: 16px;
+  --text-sm: 14px;
+  --text-xs: 12px;
+}
+
+.desktop-app .topbar,
+.desktop-app .hero,
+.desktop-app .section-wrap {
+  width: min(1120px, calc(100% - 64px));
+}
+
+.desktop-app .topbar {
+  height: 72px;
+  gap: 12px;
+}
+
+.desktop-app .language-trigger {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.desktop-app .hero {
+  display: block;
+  min-height: 0;
+  padding: 32px 0 24px;
+}
+
+.desktop-app .hero h1 {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: -0.8px;
+  line-height: 1.25;
+}
+
+.desktop-app .scan-form {
+  max-width: none;
+  margin-top: 20px;
+  box-shadow: none;
+}
+
+.desktop-app .input-wrap input,
+.desktop-app .scan-button {
+  font-size: 16px;
+}
+
+.desktop-app .privacy-note {
+  font-size: 14px;
+  color: #a7bacc;
+}
+
+.desktop-app .results-section {
+  padding: 24px 0 48px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 0;
+}
+
+.desktop-app .section-heading h2 {
+  font-size: 28px;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+
+.desktop-app .results-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.desktop-app .card-label,
+.desktop-app .result-badge,
+.desktop-app .eyebrow {
+  font-size: 13px;
+}
+
+.desktop-app .result-card {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .desktop-app .topbar,
+  .desktop-app .hero,
+  .desktop-app .section-wrap {
+    width: calc(100% - 32px);
+  }
+
+  .desktop-app .language-picker {
+    min-width: 0;
+  }
+
+  .desktop-app .language-trigger {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .desktop-app .language-globe {
+    display: none;
+  }
+
+  .desktop-app .scan-form {
+    flex-direction: column;
+  }
+
+  .desktop-app .input-wrap {
+    min-height: 48px;
+  }
+}
