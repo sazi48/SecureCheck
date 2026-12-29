@@ -6,13 +6,16 @@ import HistoryPage from "./pages/HistoryPage";
 import ReportPage from "./pages/ReportPage";
 import AuthPage from "./pages/AuthPage";
 import PrivacyPage from "./pages/PrivacyPage";
-import { demoReport } from "./demo";
+import { hostname, scanDns } from "./onlineDns";
 
 const standalone = import.meta.env.MODE === 'desktop';
 const windowHost = (window as Window & { chrome?: { webview?: EventTarget & {
   postMessage: (message: string) => void;
 } } }).chrome?.webview;
-const demo = import.meta.env.MODE === "portfolio";
+const online = import.meta.env.MODE === 'portfolio';
+const apiUrl = import.meta.env.VITE_SCAN_API_URL;
+const dnsOnly = online && !apiUrl;
+const downloadUrl = 'https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck.exe';
 
 type Language = "ru" | "en";
 
@@ -253,7 +256,7 @@ function App() {
     };
   }, [fullscreen]);
   useEffect(() => {
-    if (demo || standalone) return;
+    if (online || standalone) return;
     localStorage.removeItem('securecheck_access_token');
     const syncAuthState = () => {
       fetch('/api/auth/session').then(response => response.json())
@@ -265,7 +268,8 @@ function App() {
     return () => window.removeEventListener('securecheck-auth-changed', syncAuthState);
   }, []);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
-  const [domain, setDomain] = useState(demo ? demoReport.domain : "");
+  const [domain, setDomain] = useState("");
+  const [fallback, setFallback] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -275,12 +279,6 @@ function App() {
 
   async function handleScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (demo) {
-      setResult(demoReport);
-      requestAnimationFrame(() => document.getElementById("demo-report")?.scrollIntoView());
-      return;
-    }
-
     if (loading) return;
     const normalizedDomain = domain.trim();
     if (!normalizedDomain) return;
@@ -291,7 +289,14 @@ function App() {
     setExpandedRecords([]);
 
     try {
-      const response = await fetch("/api/scan", {
+      if (dnsOnly) {
+        const name = hostname(normalizedDomain);
+        setResult(await scanDns(name));
+        setDomain(name);
+        requestAnimationFrame(() => document.getElementById('results')?.scrollIntoView());
+        return;
+      }
+      const response = await fetch(online ? apiUrl + '/api/scan' : '/api/scan', {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -313,13 +318,33 @@ function App() {
       }
 
       const data: ScanResult = await response.json();
+      if (standalone && fallback && data.domain && (
+        data.spf?.found === null || data.dmarc?.found === null ||
+        Object.values(data.dns ?? {}).includes(null)
+      )) {
+        const backup = await scanDns(data.domain).catch(() => null);
+        if (backup) {
+          data.dns = {
+            a: data.dns?.a ?? backup.dns.a, aaaa: data.dns?.aaaa ?? backup.dns.aaaa,
+            txt: data.dns?.txt ?? backup.dns.txt, mx: data.dns?.mx ?? backup.dns.mx,
+          };
+          if (data.spf?.found === null) data.spf = backup.spf;
+          if (data.dmarc?.found === null) data.dmarc = backup.dmarc;
+        }
+      }
       if (data.domain) setDomain(data.domain);
       setResult(data);
-      if (standalone) {
+      if (standalone || online) {
         requestAnimationFrame(() => document.getElementById("results")?.scrollIntoView());
       }
-    } catch {
-      setError(t.error);
+    } catch (error) {
+      if (dnsOnly && error instanceof Error && error.message === 'dns') {
+        setError(language === 'ru' ? 'DNS-сервисы не ответили. Повторите проверку позже.' : 'DNS services did not respond. Try again later.');
+      } else if (dnsOnly) {
+        setError(language === 'ru' ? 'Введите домен или ссылку на сайт.' : 'Enter a domain or website URL.');
+      } else {
+        setError(t.error);
+      }
     } finally {
       setLoading(false);
     }
@@ -495,7 +520,7 @@ function App() {
 
   return (
     <Routes>
-      {!demo && !standalone && <>
+      {!online && !standalone && <>
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/login" element={<AuthPage />} />
       <Route path="/register" element={<AuthPage />} />
@@ -524,10 +549,10 @@ function App() {
                 <span>Secure<span className="brand-light">Check</span></span>
               </Link>
 
-              {!standalone && <nav className="desktop-nav">
+              {!standalone && !dnsOnly && <nav className="desktop-nav">
                 <a href="#features">{t.navFeatures}</a>
                 <a href="#how">{t.navHow}</a>
-                {!demo && !standalone && <Link to="/history">{t.navHistory}</Link>}
+                {!online && !standalone && <Link to="/history">{t.navHistory}</Link>}
               </nav>}
 
               <div className="topbar-actions">
@@ -578,7 +603,7 @@ function App() {
                     </div>
                   )}
                 </div>
-                  {!demo && !standalone && <div className="profile-menu">
+                  {!online && !standalone && <div className="profile-menu">
                     <button
                       type="button"
                       className="profile-trigger"
@@ -653,8 +678,8 @@ function App() {
                     <button type="button" className="window-close" aria-label={language === "ru" ? "Закрыть" : "Close"}
                       onClick={() => windowHost?.postMessage("close")}><span className="close-icon" /></button>
                   </div>}
-                  {!standalone && <a className="header-cta" href={demo ? "https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck.exe" : "#scanner"}>
-                    {demo ? (language === 'ru' ? 'Скачать EXE' : 'Download EXE') : t.scan} <span aria-hidden="true">↗</span>
+                  {!standalone && <a className="header-cta" href={online ? downloadUrl : "#scanner"}>
+                    {online ? (language === 'ru' ? 'Скачать EXE' : 'Download EXE') : t.scan} <span aria-hidden="true">↗</span>
                   </a>}
 
               </div>
@@ -666,8 +691,8 @@ function App() {
                 <div className="hero-copy">
                   <div className="eyebrow"><span className="live-dot" />{t.badge}</div>
                   <h1>{t.titleStart}<br /><span>{t.titleEnd}</span></h1>
-                  <p className="hero-description">{demo
-                    ? (language === "ru" ? "Посмотрите пример отчёта. Чтобы проверить свой домен, скачайте SecureCheck для Windows." : "Explore a sample report. Download SecureCheck for Windows to scan your domain.")
+                  <p className='hero-description'>{dnsOnly
+                    ? (language === 'ru' ? 'Проверьте DNS, SPF и DMARC онлайн. Для проверки HTTPS, TLS и заголовков скачайте приложение для Windows.' : 'Check DNS, SPF and DMARC online. Download the Windows app for HTTPS, TLS and header checks.')
                     : t.subtitle}</p>
 
                   <form className="scan-form" onSubmit={handleScan} aria-busy={loading}>
@@ -678,7 +703,6 @@ function App() {
                       </svg>
                       <input
                         value={domain}
-                        readOnly={demo}
                         disabled={loading}
                         maxLength={2048}
                         onChange={(event) => setDomain(event.target.value)}
@@ -689,7 +713,7 @@ function App() {
                       />
                     </div>
                     <button className="scan-button" type="submit" disabled={loading}>
-                      {demo ? (language === "ru" ? "Открыть отчёт" : "View report") : loading ? t.scanning : t.scan}
+                      {loading ? t.scanning : t.scan}
                       {!loading && <span aria-hidden="true"> ↗</span>}
                     </button>
                   </form>
@@ -701,15 +725,23 @@ function App() {
                     </svg>
                     {standalone
                       ? (language === "ru" ? "DNS, SPF, DMARC, HTTPS, TLS и HTTP-заголовки" : "DNS, SPF, DMARC, HTTPS, TLS and HTTP headers")
-                      : demo ? <a href="https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck.exe">
+                      : online ? <a href={downloadUrl}>
                         {language === "ru" ? "Скачать SecureCheck для Windows x64" : "Download SecureCheck for Windows x64"}
                       </a> : t.privacy}
                   </p>
 
+                  {standalone && <label className='dns-option'>
+                    <input type='checkbox' checked={fallback} disabled={loading}
+                      onChange={event => setFallback(event.target.checked)} />
+                    {language === 'ru' ? 'При сбое DNS запросить записи через Google или Cloudflare' : 'Use Google or Cloudflare if DNS fails'}
+                  </label>}
+                  {dnsOnly && <p className='dns-option'>{language === 'ru'
+                    ? 'Для проверки имя домена отправляется в Google DNS или Cloudflare.'
+                    : 'The domain is sent to Google DNS or Cloudflare for lookup.'}</p>}
                   {error && <div className="error-message" role="alert">{error}</div>}
                 </div>
 
-                <div className="hero-visual" aria-label="Security analytics illustration">
+                  <div className="hero-visual" aria-label="Security analytics illustration">
                   <div className="orbit orbit-one" />
                   <div className="orbit orbit-two" />
                   <div className="visual-grid" />
@@ -720,11 +752,11 @@ function App() {
                     </svg>
                     <span className="core-pulse" />
                   </div>
-                  <div className="floating-chip chip-top">
+                  {!dnsOnly && <div className="floating-chip chip-top">
                     <span className="chip-icon">↗</span>
                     <span><b>HTTPS / TLS</b><small>{language === "ru" ? "Шифрование соединения" : "Encrypted connection"}</small></span>
                     <span className="chip-status">●</span>
-                  </div>
+                  </div>}
                   <div className="floating-chip chip-bottom">
                     <span className="chip-icon">{`{ }`}</span>
                     <span><b>DNS / DMARC</b><small>{language === "ru" ? "Настройки домена" : "Domain configuration"}</small></span>
@@ -734,7 +766,7 @@ function App() {
                 </div>
               </section>
 
-              {!standalone && <section className="trust-strip">
+              {!standalone && !dnsOnly && <section className="trust-strip">
                 <div><span className="strip-number">01</span><span>DNS & EMAIL SECURITY</span></div>
                 <div><span className="strip-number">02</span><span>HTTPS & TLS ANALYSIS</span></div>
                 <div><span className="strip-number">03</span><span>SECURITY HEADERS</span></div>
@@ -742,17 +774,17 @@ function App() {
               </section>}
 
               {result && (
-                <section className="results-section section-wrap" id={demo ? "demo-report" : "results"}>
+                <section className="results-section section-wrap" id="results">
                   <div className="section-heading">
                     <div>
                       <div className="eyebrow"><span className="live-dot" />{t.report}</div>
                       <h2>{result.domain ?? domain}</h2>
                     </div>
-                    <span className="result-badge">{demo ? "Demo" : t.available}</span>
+                    <span className="result-badge">{dnsOnly ? "DNS" : t.available}</span>
                   </div>
 
                   <div className="results-grid">
-                    <article className="result-card score-card">
+                    {!dnsOnly && <article className="result-card score-card">
                       <span className="card-label">{t.score}</span>
                       <div className="score-number">{score ?? "—"}{typeof score === "number" && <span>/100</span>}</div>
                       <div className="score-track">
@@ -782,9 +814,9 @@ function App() {
                             : "There is insufficient HTTPS, TLS or HTTP header data to calculate a score."}
                         </p>
                       )}
-                    </article>
+                    </article>}
 
-                    {checks.map((check) => (
+                    {checks.filter(check => !dnsOnly || !["https", "tls"].includes(check.key)).map((check) => (
                       <article className="result-card" key={check.key}>
                         <span className="card-label">{check.label}</span>
                         <div className="check-card-value">{check.status}</div>
@@ -904,7 +936,7 @@ function App() {
                 </section>
               )}
 
-              {!standalone && <>
+              {!standalone && !dnsOnly && <>
               <section className="features-section section-wrap" id="features">
                 <div className="section-heading">
                   <div><div className="eyebrow">SECURECHECK PLATFORM</div><h2>{t.featuresTitle}</h2></div>
@@ -930,7 +962,7 @@ function App() {
                 <div className="eyebrow">SIMPLE WORKFLOW</div>
                 <h2>{t.howTitle}</h2>
                 <div className="steps-grid">
-                  {[demo ? (language === "ru" ? "Выберите пример" : "Select the example") : t.step1, demo ? (language === "ru" ? "Откройте отчёт" : "Open the report") : t.step2, t.step3].map((step, index) => (
+                  {[t.step1, t.step2, t.step3].map((step, index) => (
                     <div className="step-item" key={step}>
                       <span className="step-number">0{index + 1}</span><p>{step}</p>
                     </div>

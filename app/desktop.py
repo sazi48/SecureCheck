@@ -31,7 +31,8 @@ def create_app(port: int):
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "default-src 'self'; connect-src 'self' https://dns.google https://cloudflare-dns.com; "
+            "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
         )
         return response

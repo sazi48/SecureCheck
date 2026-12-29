@@ -4,6 +4,7 @@ on:
     tags: ['v*']
 permissions:
   contents: write
+  id-token: write
 jobs:
   package:
     runs-on: windows-latest
@@ -20,6 +21,30 @@ jobs:
       - run: python -m venv .venv
       - run: .venv/Scripts/python -m pip install -r requirements.txt
       - run: .venv/Scripts/python scripts/package_windows.py
+      - name: Authenticate to Azure for publisher signing
+        if: vars.SIGNING_PROFILE != ''
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign SecureCheck.exe
+        if: vars.SIGNING_PROFILE != ''
+        uses: azure/artifact-signing-action@v1
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\.local\SecureCheck.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Verify publisher signature
+        if: vars.SIGNING_PROFILE != ''
+        run: |
+          if ((Get-AuthenticodeSignature .local/SecureCheck.exe).Status -ne 'Valid') {
+            throw 'Invalid publisher signature'
+          }
       - run: |
           $exe = '.local/SecureCheck.exe'
           $app = Start-Process $exe -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
@@ -29,14 +54,3 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Retire v1.0.0 after verifying the replacement
-        if: github.repository == 'sazi48/SecureCheck' && github.ref == 'refs/tags/v1.1.0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $release = gh release view v1.1.0 --json assets,isDraft,isPrerelease | ConvertFrom-Json
-          if ($LASTEXITCODE -or $release.isDraft -or $release.isPrerelease) { throw 'Release unavailable' }
-          $asset = $release.assets | Where-Object name -eq 'SecureCheck.exe'
-          if (!$asset -or $asset.size -ne (Get-Item .local/SecureCheck.exe).Length) { throw 'Invalid executable' }
-          gh release delete v1.0.0 --yes
-          if ($LASTEXITCODE) { exit 1 }
