@@ -4,9 +4,9 @@
 
 ## English
 
-[Download for Windows x64](https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck.exe) · [Online DNS checker](https://sazi48.github.io/SecureCheck/) · [Source](https://github.com/sazi48/SecureCheck)
+[Windows x64 release](https://github.com/sazi48/SecureCheck/releases/latest) · [Sample report](https://sazi48.github.io/SecureCheck/) · [Source](https://github.com/sazi48/SecureCheck)
 
-SecureCheck checks your domain configuration and explains what to improve. The Windows app opens in its own window and runs the scanner locally. The online checker looks up DNS, SPF and DMARC through Google Public DNS or Cloudflare. The Windows app also checks HTTPS, TLS and security headers.
+SecureCheck checks DNS, SPF, DMARC, HTTPS, TLS certificates and HTTP security headers in one scan. The Windows app runs locally. The website shows a sample report for studio.example.
 
 ![SecureCheck for Windows](docs/windows.png)
 
@@ -19,7 +19,7 @@ SecureCheck checks your domain configuration and explains what to improve. The W
 3. Enter `example.com` or paste a link such as `https://example.com/about`. Select **Scan domain**. The app checks the hostname and ignores the path, query and fragment.
 4. Use the maximize button or F11 for full screen. Press Esc or click the restore button to return to windowed mode. Close the window to stop the scanner.
 
-If the system DNS resolver fails, you can enable the optional Google or Cloudflare lookup. Only the domain name is sent to the resolver.
+If the system resolver fails, the Windows app retries only the failed DNS queries through Google Public DNS and then Cloudflare. The resolver receives the domain name and record type.
 
 The executable includes Python and extracts its files to a temporary directory on launch. No account or database is required. Refreshing the page clears the report. Scans require internet access, DNS and TCP port 443. Only check domains you own or have permission to assess.
 
@@ -58,9 +58,9 @@ Windows SmartScreen may flag an unsigned download. The checksum verifies file in
 
 ## Русский
 
-[Скачать для Windows x64](https://github.com/sazi48/SecureCheck/releases/latest/download/SecureCheck.exe) · [Проверка DNS онлайн](https://sazi48.github.io/SecureCheck/) · [Архитектура](docs/ARCHITECTURE.md)
+[Релиз для Windows x64](https://github.com/sazi48/SecureCheck/releases/latest) · [Пример отчёта](https://sazi48.github.io/SecureCheck/) · [Архитектура](docs/ARCHITECTURE.md)
 
-SecureCheck проверяет настройки вашего домена и объясняет, что можно улучшить. Приложение открывается в собственном окне и выполняет проверки на вашем компьютере. Онлайн-проверка получает DNS, SPF и DMARC через Google Public DNS или Cloudflare. Приложение Windows дополнительно проверяет HTTPS, TLS и заголовки безопасности.
+За одну проверку SecureCheck собирает записи DNS, SPF и DMARC, проверяет HTTPS, сертификат TLS и заголовки безопасности. Приложение работает на вашем компьютере. На сайте показан пример отчёта для studio.example.
 
 ![SecureCheck для Windows](docs/windows.png)
 
@@ -73,7 +73,7 @@ SecureCheck проверяет настройки вашего домена и �
 3. Введите домен `example.com` или вставьте ссылку `https://example.com/about`. Нажмите «Проверить домен». Сканер использует имя сайта и отбрасывает путь, параметры и фрагмент ссылки.
 4. Нажмите кнопку разворачивания окна или F11 для перехода на весь экран. Чтобы вернуться, нажмите Esc или кнопку восстановления окна. Закройте окно, чтобы остановить сканер.
 
-При сбое системного DNS можно включить резервный запрос через Google или Cloudflare. Для запроса передаётся только имя домена.
+Если системный DNS не отвечает, приложение повторяет только неудачные запросы через Google Public DNS, затем через Cloudflare. Сервис получает имя домена и тип записи.
 
 При запуске приложение распаковывает Python и библиотеки во временную папку. Учётная запись и база данных для этой версии не нужны. Отчёт доступен до обновления страницы. Для проверки нужны интернет и доступ к DNS и TCP 443. Проверяйте только свои домены или цели, на которые у вас есть разрешение.
 

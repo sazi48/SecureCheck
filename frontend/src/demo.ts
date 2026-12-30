@@ -12,11 +12,11 @@ export const demoReport = {
     available: true,
     status_code: 200,
     assessment: {
-      strict_transport_security: { name: "HSTS", present: true },
-      content_security_policy: { name: "Content-Security-Policy", present: false },
-      x_content_type_options: { name: "X-Content-Type-Options", present: true },
-      x_frame_options: { name: "X-Frame-Options", present: true },
-      referrer_policy: { name: "Referrer-Policy", present: true },
+      strict_transport_security: { name: "HSTS", present: true, status: "present" },
+      content_security_policy: { name: "Content-Security-Policy", present: false, status: "missing" },
+      x_content_type_options: { name: "X-Content-Type-Options", present: true, status: "present" },
+      x_frame_options: { name: "X-Frame-Options", present: true, status: "present" },
+      referrer_policy: { name: "Referrer-Policy", present: true, status: "present" },
     },
   },
   security_score: {
