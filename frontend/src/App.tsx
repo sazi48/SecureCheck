@@ -286,6 +286,13 @@ function App() {
     if (loading) return;
     const normalizedDomain = domain.trim();
     if (!normalizedDomain) return;
+    if (/^(?:https?:\/\/)?[^/?#]+\.example(?:[/?#]|$)/i.test(normalizedDomain)) {
+      setResult(null);
+      setError(language === "ru"
+        ? "Домен .example зарезервирован для примеров. Введите адрес своего сайта."
+        : "The .example suffix is reserved for examples. Enter your own domain.");
+      return;
+    }
 
     setLoading(true);
     setError("");
@@ -417,7 +424,7 @@ function App() {
       good: spf?.found === true,
       value:
         spf?.found === true
-          ? spf.record || t.found
+          ? (language === "ru" ? "В TXT-записях есть политика SPF." : "The domain publishes an SPF policy.")
           : spf?.found === false
             ? (language === "ru" ? "В TXT-записях домена нет политики SPF." : "No SPF policy in the domain TXT records.")
             : dnsFailure,
@@ -438,7 +445,7 @@ function App() {
             ? t.notFound
             : t.noData,
       good: dmarc?.found === true,
-      value: dmarc?.found === true ? dmarc.record : dmarc?.found === false
+      value: dmarc?.found === true ? (language === "ru" ? "Политика DMARC опубликована." : "The domain publishes a DMARC policy.") : dmarc?.found === false
         ? (language === 'ru' ? 'На поддомене _dmarc нет политики DMARC.' : 'No DMARC policy at _dmarc.')
         : dnsFailure,
       details: dmarc?.record ? (
@@ -492,8 +499,8 @@ function App() {
             ? t.expired
             : tls?.valid === false
               ? t.invalid
-              : t.noData,
-      details: tls ? (
+            : language === "ru" ? "Не удалось получить сертификат." : "Could not retrieve the certificate.",
+      details: tls?.not_after ? (
         <div className="friendly-details">
           <p><strong>{t.daysLeft}:</strong> {tls.days_until_expiration ?? t.noData}</p>
           <p><strong>{t.certificateUntil}:</strong> {tls.not_after ?? t.noData}</p>
@@ -757,7 +764,9 @@ function App() {
                       <div className="eyebrow"><span className="live-dot" />{t.report}</div>
                       <h2>{result.domain ?? domain}</h2>
                     </div>
-                    <span className="result-badge">{demo ? (language === "ru" ? "Пример" : "Sample") : t.available}</span>
+                    <span className="result-badge">{demo ? (language === "ru" ? "Пример" : "Sample")
+                      : score == null || dnsUnavailable || spf?.found == null || dmarc?.found == null
+                        ? (language === "ru" ? "Частичный отчёт" : "Partial report") : t.available}</span>
                   </div>
 
                   <div className="results-grid">
